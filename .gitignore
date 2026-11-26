@@ -1,0 +1,15 @@
+# Dependencies and generated build output
+**/node_modules/
+**/target/
+**/dist/
+
+# IDE and OS metadata
+**/.idea/
+*.iml
+.DS_Store
+
+# Local logs
+*.log
+
+# Large optional deployment tutorial
+/部署教程/视频教程.zip
