@@ -1,0 +1,182 @@
+---
+- name: Restore artifacts saved before a production release
+  hosts: app
+  become: true
+  gather_facts: false
+  vars:
+    backup_dir: "{{ app_root }}/backups/ansible/{{ rollback_id }}"
+    stage_dir: "{{ app_root }}/.ansible-stage/rollback-{{ rollback_id }}-{{ rollback_run_id }}"
+  pre_tasks:
+    - name: Require rollback release ID
+      ansible.builtin.assert:
+        that: rollback_id is defined
+        fail_msg: Pass rollback_id matching the release whose backup should be restored.
+
+    - name: Validate rollback release ID
+      ansible.builtin.assert:
+        that:
+          - rollback_id is match('^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$')
+          - groups['app'] | length == 1
+
+    - name: Assign unique rollback staging ID
+      ansible.builtin.set_fact:
+        rollback_run_id: "{{ lookup('pipe', 'date -u +%Y%m%d%H%M%S') }}"
+
+    - name: Check saved backup artifacts
+      ansible.builtin.stat:
+        path: "{{ backup_dir }}/{{ item }}"
+      loop: [echo2-admin.jar, echo2-api.jar, web-admin/index.html, web-h5/index.html]
+      register: backup_artifacts
+
+    - name: Require complete backup
+      ansible.builtin.assert:
+        that: backup_artifacts.results | map(attribute='stat.exists') | min
+
+    - name: Check current paths and new staging path
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: false
+      loop:
+        - "{{ app_admin_jar }}"
+        - "{{ app_api_jar }}"
+        - "{{ app_admin_web }}"
+        - "{{ app_h5_web }}"
+        - "{{ stage_dir }}"
+      register: rollback_paths
+
+    - name: Require restorable live paths and unused rollback staging
+      ansible.builtin.assert:
+        that:
+          - rollback_paths.results[0].stat.isreg | default(false)
+          - rollback_paths.results[1].stat.isreg | default(false)
+          - (rollback_paths.results[2].stat.isdir | default(false)) or (not rollback_paths.results[2].stat.exists)
+          - (rollback_paths.results[3].stat.isdir | default(false)) or (not rollback_paths.results[3].stat.exists)
+          - not rollback_paths.results[4].stat.exists
+
+  tasks:
+    - name: Create rollback staging directory
+      ansible.builtin.file:
+        path: "{{ stage_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Save currently running JAR files for rollback recovery
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ stage_dir }}/current-{{ item.name }}.jar"
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0600'
+      loop:
+        - { src: "{{ app_admin_jar }}", name: echo2-admin }
+        - { src: "{{ app_api_jar }}", name: echo2-api }
+
+    - name: Stage saved JAR files
+      ansible.builtin.copy:
+        src: "{{ backup_dir }}/{{ item }}.jar"
+        dest: "{{ stage_dir }}/candidate-{{ item }}.jar"
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0644'
+      loop: [echo2-admin, echo2-api]
+
+    - name: Stage saved frontend directories
+      ansible.builtin.command:
+        argv: [cp, -a, "{{ backup_dir }}/{{ item }}", "{{ stage_dir }}/candidate-{{ item }}"]
+      loop: [web-admin, web-h5]
+
+    - name: Restore saved release and verify
+      block:
+        - name: Replace live JAR files with saved copies
+          ansible.builtin.command:
+            argv: [mv, -Tf, "{{ stage_dir }}/candidate-{{ item.name }}.jar", "{{ item.path }}"]
+          loop:
+            - { name: echo2-admin, path: "{{ app_admin_jar }}" }
+            - { name: echo2-api, path: "{{ app_api_jar }}" }
+
+        - name: Park current admin frontend
+          ansible.builtin.command:
+            argv: [mv, -T, "{{ app_admin_web }}", "{{ stage_dir }}/parked-web-admin"]
+          when: rollback_paths.results[2].stat.exists
+
+        - name: Activate saved admin frontend
+          ansible.builtin.command:
+            argv: [mv, -T, "{{ stage_dir }}/candidate-web-admin", "{{ app_admin_web }}"]
+
+        - name: Park current H5 frontend
+          ansible.builtin.command:
+            argv: [mv, -T, "{{ app_h5_web }}", "{{ stage_dir }}/parked-web-h5"]
+          when: rollback_paths.results[3].stat.exists
+
+        - name: Activate saved H5 frontend
+          ansible.builtin.command:
+            argv: [mv, -T, "{{ stage_dir }}/candidate-web-h5", "{{ app_h5_web }}"]
+
+        - name: Restart existing Java services
+          ansible.builtin.systemd:
+            name: "{{ item }}"
+            state: restarted
+          loop: ["{{ app_admin_service }}", "{{ app_api_service }}"]
+
+        - name: Verify restored application and frontend
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/health.yml"
+
+      rescue:
+        - name: Restore JAR files that were live before rollback
+          ansible.builtin.copy:
+            src: "{{ stage_dir }}/current-{{ item }}.jar"
+            dest: "{{ stage_dir }}/restore-{{ item }}.jar"
+            remote_src: true
+            owner: root
+            group: root
+            mode: '0644'
+          loop: [echo2-admin, echo2-api]
+
+        - name: Atomically restore previous live JARs
+          ansible.builtin.command:
+            argv: [mv, -Tf, "{{ stage_dir }}/restore-{{ item.name }}.jar", "{{ item.path }}"]
+          loop:
+            - { name: echo2-admin, path: "{{ app_admin_jar }}" }
+            - { name: echo2-api, path: "{{ app_api_jar }}" }
+
+        - name: Find parked frontends from before rollback
+          ansible.builtin.stat:
+            path: "{{ stage_dir }}/parked-{{ item }}"
+          loop: [web-admin, web-h5]
+          register: parked_frontends
+
+        - name: Check live frontend paths during rollback recovery
+          ansible.builtin.stat:
+            path: "{{ item }}"
+          loop: ["{{ app_admin_web }}", "{{ app_h5_web }}"]
+          register: recovery_live_paths
+
+        - name: Park failed rollback frontends
+          ansible.builtin.command:
+            argv: [mv, -T, "{{ item.path }}", "{{ stage_dir }}/failed-{{ item.name }}"]
+          loop:
+            - { path: "{{ app_admin_web }}", name: web-admin, index: 0 }
+            - { path: "{{ app_h5_web }}", name: web-h5, index: 1 }
+          when: parked_frontends.results[item.index].stat.exists and recovery_live_paths.results[item.index].stat.exists
+
+        - name: Restore frontends from before rollback
+          ansible.builtin.command:
+            argv: [mv, -T, "{{ stage_dir }}/parked-{{ item.name }}", "{{ item.path }}"]
+          loop:
+            - { path: "{{ app_admin_web }}", name: web-admin, index: 0 }
+            - { path: "{{ app_h5_web }}", name: web-h5, index: 1 }
+          when: parked_frontends.results[item.index].stat.exists
+
+        - name: Restart the restored current services
+          ansible.builtin.systemd:
+            name: "{{ item }}"
+            state: restarted
+          loop: ["{{ app_admin_service }}", "{{ app_api_service }}"]
+
+        - name: Report failed rollback
+          ansible.builtin.fail:
+            msg: "Rollback of {{ rollback_id }} failed; previously running artifacts restored."

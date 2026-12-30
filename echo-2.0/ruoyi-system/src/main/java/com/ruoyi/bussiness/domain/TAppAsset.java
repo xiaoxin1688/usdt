@@ -50,6 +50,8 @@ private static final long serialVersionUID=1L;
      * 占用资产
      */
     private BigDecimal occupiedAmount;
+    /** 后台管理员冻结的资产，不包含订单占用资产 */
+    private BigDecimal frozenAmount;
     /**
      * 可用资产
      */

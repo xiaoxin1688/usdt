@@ -180,6 +180,10 @@ const toResgister = () => {
       _toast('please_user')
       return
     }
+    if (formData.loginName.length < 6 || formData.loginName.length > 30) {
+      _toast('register_username_length')
+      return
+    }
   } else if (props.formDataToRegister.type == 2) {
     formData.email = props.formDataToRegister.email //邮箱
     if (['aams'].includes(__config._APP_ENV)) {

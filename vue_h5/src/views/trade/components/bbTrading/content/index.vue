@@ -369,6 +369,7 @@ const submit = async () => {
     type: form.type //（0买入1卖出）
   }
   const res = await submitOrderCurrencyApi(params)
+  if (res.purchaseBlocked) return
   // 购买成功
   if (res.code == 200) {
     userStore.getUserInfo()

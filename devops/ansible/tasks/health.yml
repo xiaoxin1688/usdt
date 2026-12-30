@@ -1,0 +1,24 @@
+---
+- name: Check Nginx configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Check existing backend responses
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ item.port }}{{ item.path }}"
+    status_code: 200
+    timeout: 10
+  loop:
+    - { port: "{{ app_admin_port }}", path: "{{ app_health.admin.path }}", code: "{{ app_health.admin.code }}" }
+    - { port: "{{ app_api_port }}", path: "{{ app_health.api.path }}", code: "{{ app_health.api.code }}" }
+  register: health_result
+  until: (health_result.status | default(0)) == 200 and (health_result.json.code | default(-1) | int) == (item.code | int)
+  retries: 18
+  delay: 5
+
+- name: Check existing H5 and admin pages
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_preview_port }}{{ item }}"
+    status_code: 200
+    timeout: 10
+  loop: ['/', '/admin/']

@@ -11,5 +11,8 @@
 # Local logs
 *.log
 
+# Local production connection details
+/server.md
+
 # Large optional deployment tutorial
 /部署教程/视频教程.zip

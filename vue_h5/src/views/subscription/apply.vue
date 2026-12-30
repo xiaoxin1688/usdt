@@ -91,6 +91,7 @@ const submit = () => {
     return
   }
   placing(params).then((res) => {
+    if (res.purchaseBlocked) return
     if (res.code == '200') {
       // 申购成功
       _toast('Subscription_successful')

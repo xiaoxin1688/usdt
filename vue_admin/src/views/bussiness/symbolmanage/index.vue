@@ -149,7 +149,7 @@
         <el-table-column type="index" width="50" align="center" />
         <el-table-column label="图标" align="center" prop="logo">
           <template slot-scope="scope">
-            <img :src="scope.row.logo" style="width: 30px" />
+             <img :src="currencyIcon(scope.row.symbol, scope.row.logo)" style="width: 30px" />
           </template>
         </el-table-column>
         <!-- <el-table-column label="主键id" align="center" prop="id" /> -->
@@ -322,6 +322,7 @@
 </template>
 
 <script>
+import { currencyIcon } from '@/utils/currencyIcon';
 import {
   listManage,
   getManage,
@@ -392,6 +393,7 @@ export default {
   },
   mounted() {},
   methods: {
+    currencyIcon,
     changeCoin(e) {
       this.currentMarket = this.coinList.filter((item) => {
         return item.id == e;

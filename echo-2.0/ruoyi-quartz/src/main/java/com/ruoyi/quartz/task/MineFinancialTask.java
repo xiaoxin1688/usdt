@@ -2,193 +2,168 @@ package com.ruoyi.quartz.task;
 
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.ruoyi.bussiness.domain.*;
+import com.ruoyi.bussiness.domain.TAppAsset;
+import com.ruoyi.bussiness.domain.TAppUser;
+import com.ruoyi.bussiness.domain.TMineOrder;
+import com.ruoyi.bussiness.domain.TMineOrderDay;
 import com.ruoyi.bussiness.domain.setting.FinancialSettlementSetting;
 import com.ruoyi.bussiness.domain.setting.Setting;
-import com.ruoyi.bussiness.mapper.TMineFinancialMapper;
-import com.ruoyi.bussiness.service.*;
-import com.ruoyi.common.core.redis.RedisCache;
-import com.ruoyi.common.enums.*;
-import com.ruoyi.common.utils.DateUtil;
+import com.ruoyi.bussiness.service.ITAppAssetService;
+import com.ruoyi.bussiness.service.ITAppUserService;
+import com.ruoyi.bussiness.service.ITAppWalletRecordService;
+import com.ruoyi.bussiness.service.ITMineOrderDayService;
+import com.ruoyi.bussiness.service.ITMineOrderService;
+import com.ruoyi.bussiness.service.SettingService;
+import com.ruoyi.common.enums.AssetEnum;
+import com.ruoyi.common.enums.RecordEnum;
+import com.ruoyi.common.enums.SettingEnum;
 import com.ruoyi.common.utils.DateUtils;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.util.CollectionUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.annotation.Resource;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.*;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Component("mineFinancialTask")
 @Slf4j
 public class MineFinancialTask {
+    @Resource private SettingService settingService;
+    @Resource private ITAppUserService appUserService;
+    @Resource private ITAppAssetService assetService;
+    @Resource private ITMineOrderService orderService;
+    @Resource private ITAppWalletRecordService walletRecordService;
+    @Resource private ITMineOrderDayService dayService;
+    @Resource private PlatformTransactionManager transactionManager;
+    @Value("${spring.quartz.auto-startup:true}")
+    private boolean quartzAutoStartup;
 
+    // Quartz 被关闭时只恢复理财结算，避免启动数据库里其他已启用的任务。
+    @Scheduled(initialDelay = 60000, fixedDelay = 3600000)
+    public void settleWhenQuartzDisabled() {
+        if (!quartzAutoStartup) {
+            mineFinancialTask();
+        }
+    }
 
-    @Resource
-    private SettingService settingService;
-    @Resource
-    private TMineFinancialMapper tMineFinancialMapper;
-    @Resource
-    private ITAppUserService appUserService;
-    @Resource
-    private RedisCache redisCache;
-    @Resource
-    private ITAppAssetService tAppAssetService;
-    @Resource
-    private ITMineOrderService orderService;
-    @Resource
-    private ITMineUserService mineUserService;
-    @Resource
-    private ITAppWalletRecordService walletRecordService;
-    @Resource
-    private ITMineOrderDayService mineOrderDayService;
-
-
-    /**
-     * 到期结算 每日结算   指定收益入库
-     */
     public void mineFinancialTask() {
-        try {
-            //查看系统配置  获取结算方式
-            Setting setting = settingService.get(SettingEnum.FINANCIAL_SETTLEMENT_SETTING.name());
-            FinancialSettlementSetting settlementSetting = JSONUtil.toBean(setting.getSettingValue(), FinancialSettlementSetting.class);
-            //查看系统今日待下发收益的订单
-            List<TMineOrder> list1 = orderService.list(new LambdaQueryWrapper<TMineOrder>().eq(TMineOrder::getStatus, 0L).eq(TMineOrder::getType, 0L));
-            if (CollectionUtils.isEmpty(list1)){
-                return;
-            }
-            for (TMineOrder tMineOrder : list1) {
-                settlement(tMineOrder,settlementSetting);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-
-    }
-
-    private void settlement(TMineOrder order, FinancialSettlementSetting setting) {
-        try {
-            TAppUser appUser = appUserService.getById(order.getUserId());
-            BigDecimal amount = order.getAmount();
-            //资产
-            TAppAsset asset = tAppAssetService.getAssetByUserIdAndType(order.getUserId(), AssetEnum.FINANCIAL_ASSETS.getCode());
-            //获取利率  最大 最小 中间 随机
-            BigDecimal dayRatio=getRatio(order.getMinOdds(),order.getMaxOdds());
-            //获取对应产品的日收益
-            BigDecimal earn = amount.multiply(dayRatio).divide(new BigDecimal(100)).setScale(6, RoundingMode.UP);
-            //查看是否之前结算过
-            TMineOrderDay mineOrderDay = mineOrderDayService.getOne(new LambdaQueryWrapper<TMineOrderDay>().eq(TMineOrderDay::getStatus,1).eq(TMineOrderDay::getOrderNo, order.getOrderNo()));
-            if(mineOrderDay !=null ){
-                mineOrderDay.setEarn(mineOrderDay.getEarn().add(earn));
-            }else {
-                mineOrderDay=new TMineOrderDay();
-                //组装结算订单
-                mineOrderDay.setAddress(order.getAdress());
-                mineOrderDay.setOdds(dayRatio);
-                mineOrderDay.setOrderNo(order.getOrderNo());
-                mineOrderDay.setEarn(earn);
-                mineOrderDay.setPlanId(order.getPlanId());
-                mineOrderDay.setAmount(amount);
-                mineOrderDay.setCreateTime(new Date());
-                mineOrderDay.setType(0L);
-            }
-
-            //判断 日结 、  指定日结 、订单到期结算
-            if(Objects.equals(CommonEnum.ONE.getCode(), setting.getSettlementType())){
-                //指定日期结算
-                mineOrderDay.setStatus(CommonEnum.ONE.getCode());
-                mineOrderDayService.saveOrUpdate(mineOrderDay);
-            }
-            if(Objects.equals(CommonEnum.TWO.getCode(), setting.getSettlementType())){
-                //日结
-                //最后一天结算本金+收益  否则只结算收益
-                BigDecimal availableAmount = asset.getAvailableAmount();
-                asset.setAmout(asset.getAmout().add(earn));
-                asset.setAvailableAmount(asset.getAvailableAmount().add(earn));
-                mineOrderDay.setStatus(CommonEnum.TWO.getCode());
-                tAppAssetService.updateTAppAsset(asset);
-                mineOrderDayService.saveOrUpdate(mineOrderDay);
-                walletRecordService.generateRecord(order.getUserId(), earn, RecordEnum.FINANCIAL_SETTLEMENT.getCode(),"",order.getOrderNo(),RecordEnum.FINANCIAL_SETTLEMENT.getInfo(),availableAmount,asset.getAvailableAmount(),asset.getSymbol(),appUser.getAdminParentIds());
-                //返利
-                //itActivityMineService.caseBackToFather(wallet.getUserId(), m.getAccumulaEarn(), wallet.getUserName(), orderNo);
-            }
-            if(Objects.equals(CommonEnum.THREE.getCode(), setting.getSettlementType())){
-                //产品到期结算
-                if(DateUtil.daysBetween(order.getEndTime(),new Date())==0){
-                    mineOrderDay.setStatus(CommonEnum.TWO.getCode());
-                    mineOrderDayService.saveOrUpdate(mineOrderDay);
-                    BigDecimal earn1 = mineOrderDay.getEarn();
-                    BigDecimal availableAmount = asset.getAvailableAmount();
-                    asset.setAmout(asset.getAmout().add(earn1));
-                    asset.setAvailableAmount(asset.getAvailableAmount().add(earn1));
-                    tAppAssetService.updateTAppAsset(asset);
-                    walletRecordService.generateRecord(order.getUserId(), earn1, RecordEnum.FINANCIAL_SETTLEMENT.getCode(),"",order.getOrderNo(),RecordEnum.FINANCIAL_SETTLEMENT.getInfo(),availableAmount,asset.getAvailableAmount(),asset.getSymbol(),appUser.getAdminParentIds());
-                    //返利
-                    //itActivityMineService.caseBackToFather(wallet.getUserId(), m.getAccumulaEarn(), wallet.getUserName(), orderNo);
-                }else {
-                    mineOrderDay.setStatus(CommonEnum.ONE.getCode());
-                    mineOrderDayService.saveOrUpdate(mineOrderDay);
-                }
-            }
-            order.setAccumulaEarn(mineOrderDay.getEarn());
-            //判断 是否产品到期
-            if(DateUtil.daysBetween(order.getEndTime(),new Date())==0){
-                order.setStatus(1L);
-            }
-            orderService.updateTMineOrder(order);
-        } catch (Exception e) {
-            log.error("理财订单异常结算, MinderOrder:{}", order);
-        }
-    }
-
-
-    //获取订单的利率
-    private BigDecimal getRatio(BigDecimal minOdds, BigDecimal maxOdds) {
-        return queryHongBao(minOdds.doubleValue(), maxOdds.doubleValue());
-    }
-
-    private static BigDecimal queryHongBao(double min, double max) {
-        Random rand = new Random();
-        double result;
-        result = min + (rand.nextDouble() * (max - min));
-        return new BigDecimal(result).setScale(4, RoundingMode.UP);
-    }
-
-    /**
-     * 指定日期结算
-     */
-    public void  specifiedDateSettlement(){
-        //查看系统配置  获取结算方式
         Setting setting = settingService.get(SettingEnum.FINANCIAL_SETTLEMENT_SETTING.name());
-        FinancialSettlementSetting settlementSetting = JSONUtil.toBean(setting.getSettingValue(), FinancialSettlementSetting.class);
-        if(CommonEnum.ONE.getCode().equals(settlementSetting.getSettlementType())){
-            // 查找未结算的收益
-            List<TMineOrderDay> list = mineOrderDayService.list(new LambdaQueryWrapper<TMineOrderDay>().eq(TMineOrderDay::getStatus, CommonEnum.ONE.getCode()));
-            if(CollectionUtils.isEmpty(list)){
-                return;
-            }
-            for (TMineOrderDay mineOrderDay : list) {
-                String orderNo = mineOrderDay.getOrderNo();
-                //查找订单
-                TMineOrder order = orderService.getOne(new LambdaQueryWrapper<TMineOrder>().eq(TMineOrder::getOrderNo, orderNo));
-                TAppUser appUser = appUserService.getById(order.getUserId());
-                if(CommonEnum.ONE.getCode().equals(order.getStatus().intValue())){
-                    TAppAsset asset = tAppAssetService.getAssetByUserIdAndType(order.getUserId(), AssetEnum.FINANCIAL_ASSETS.getCode());
-                    mineOrderDay.setStatus(CommonEnum.TWO.getCode());
-                    mineOrderDayService.saveOrUpdate(mineOrderDay);
-                    BigDecimal earn = mineOrderDay.getEarn();
-                    BigDecimal availableAmount = asset.getAvailableAmount();
-                    asset.setAmout(asset.getAmout().add(earn));
-                    asset.setAvailableAmount(asset.getAvailableAmount().add(earn));
-                    tAppAssetService.updateTAppAsset(asset);
-                    walletRecordService.generateRecord(order.getUserId(), earn, RecordEnum.FINANCIAL_SETTLEMENT.getCode(),"",order.getOrderNo(),RecordEnum.FINANCIAL_SETTLEMENT.getInfo(),availableAmount,asset.getAvailableAmount(),asset.getSymbol(),appUser.getAdminParentIds());
-                    //返利
-                    //itActivityMineService.caseBackToFather(wallet.getUserId(), m.getAccumulaEarn(), wallet.getUserName(), orderNo);
-                }
+        if (setting == null) {
+            log.error("理财结算配置不存在");
+            return;
+        }
+        FinancialSettlementSetting config = JSONUtil.toBean(setting.getSettingValue(), FinancialSettlementSetting.class);
+        List<TMineOrder> orders = orderService.list(new LambdaQueryWrapper<TMineOrder>()
+                .eq(TMineOrder::getStatus, 0L).eq(TMineOrder::getType, 0L));
+        for (TMineOrder order : orders) {
+            try {
+                new TransactionTemplate(transactionManager).execute(status -> {
+                    // 在事务中锁定订单，防止手动执行与定时执行重复入账。
+                    TMineOrder locked = orderService.getOne(new LambdaQueryWrapper<TMineOrder>()
+                            .eq(TMineOrder::getId, order.getId()).last("FOR UPDATE"));
+                    if (locked != null && locked.getStatus() == 0L) {
+                        settle(locked, config, new Date());
+                    }
+                    return null;
+                });
+            } catch (Exception e) {
+                log.error("理财订单结算失败, orderNo={}", order.getOrderNo(), e);
             }
         }
+    }
 
+    private void settle(TMineOrder order, FinancialSettlementSetting config, Date now) {
+        if (order.getCreateTime() == null || order.getEndTime() == null || order.getDays() == null) {
+            throw new IllegalStateException("理财订单期限不完整: " + order.getOrderNo());
+        }
+        List<TMineOrderDay> days = dayService.list(new LambdaQueryWrapper<TMineOrderDay>()
+                .eq(TMineOrderDay::getOrderNo, order.getOrderNo()).eq(TMineOrderDay::getType, 0L));
+        int completed = days.size();
+        BigDecimal totalEarn = BigDecimal.ZERO;
+        for (TMineOrderDay day : days) {
+            totalEarn = totalEarn.add(day.getEarn());
+        }
+        TAppUser user = appUserService.getById(order.getUserId());
+        TAppAsset asset = assetService.getAssetByUserIdAndType(order.getUserId(), AssetEnum.FINANCIAL_ASSETS.getCode());
+        if (user == null || asset == null) {
+            throw new IllegalStateException("理财账户不存在: " + order.getOrderNo());
+        }
+        // 每满一个购买日产生一次收益；任务中断后按缺失天数补齐，最多计算产品期限。
+        int elapsed = 0;
+        while (elapsed < order.getDays() && !DateUtils.dateFormatDay(order.getCreateTime(), elapsed + 1).after(now)) {
+            elapsed++;
+        }
+        int type = config.getSettlementType() == null ? 2 : config.getSettlementType();
+        for (int dayNumber = completed + 1; dayNumber <= elapsed; dayNumber++) {
+            BigDecimal ratio = order.getMinOdds().add(order.getMaxOdds().subtract(order.getMinOdds())
+                    .multiply(BigDecimal.valueOf(ThreadLocalRandom.current().nextDouble())))
+                    .setScale(4, RoundingMode.UP);
+            BigDecimal earn = order.getAmount().multiply(ratio)
+                    .divide(BigDecimal.valueOf(100), 6, RoundingMode.UP);
+            TMineOrderDay daily = new TMineOrderDay();
+            daily.setOrderNo(order.getOrderNo());
+            daily.setPlanId(order.getPlanId());
+            daily.setAddress(order.getAdress());
+            daily.setAmount(order.getAmount());
+            daily.setOdds(ratio);
+            daily.setEarn(earn);
+            daily.setType(0L);
+            daily.setStatus(type == 2 ? 2 : 1);
+            daily.setCreateTime(DateUtils.dateFormatDay(order.getCreateTime(), dayNumber));
+            dayService.save(daily);
+            totalEarn = totalEarn.add(earn);
+            if (type == 2) {
+                credit(order, user, asset, earn, RecordEnum.FINANCIAL_SETTLEMENT);
+            }
+        }
+        boolean expired = !now.before(order.getEndTime());
+        Calendar calendar = Calendar.getInstance();
+        calendar.setTime(now);
+        boolean payoutDay = type == 1 && config.getSettlementDay() != null
+                && calendar.get(Calendar.DAY_OF_MONTH) == config.getSettlementDay();
+        if (expired || payoutDay) {
+            List<TMineOrderDay> pending = dayService.list(new LambdaQueryWrapper<TMineOrderDay>()
+                    .eq(TMineOrderDay::getOrderNo, order.getOrderNo()).eq(TMineOrderDay::getType, 0L)
+                    .eq(TMineOrderDay::getStatus, 1));
+            BigDecimal payout = BigDecimal.ZERO;
+            for (TMineOrderDay day : pending) {
+                payout = payout.add(day.getEarn());
+                day.setStatus(2);
+                dayService.updateById(day);
+            }
+            if (payout.signum() > 0) {
+                credit(order, user, asset, payout, RecordEnum.FINANCIAL_SETTLEMENT);
+            }
+        }
+        if (expired) {
+            credit(order, user, asset, order.getAmount(), RecordEnum.FINANCIAL_REDEMPTION);
+            order.setStatus(1L);
+        }
+        order.setAccumulaEarn(totalEarn);
+        if (elapsed > completed || expired) {
+            order.setSettleTime(now);
+        }
+        orderService.updateTMineOrder(order);
+    }
+
+    private void credit(TMineOrder order, TAppUser user, TAppAsset asset, BigDecimal amount, RecordEnum kind) {
+        BigDecimal before = asset.getAvailableAmount();
+        asset.setAmout(asset.getAmout().add(amount));
+        asset.setAvailableAmount(before.add(amount));
+        assetService.updateTAppAsset(asset);
+        walletRecordService.generateRecord(order.getUserId(), amount, kind.getCode(), "", order.getOrderNo(),
+                kind.getInfo(), before, asset.getAvailableAmount(), asset.getSymbol(), user.getAdminParentIds());
+    }
+
+    public void specifiedDateSettlement() {
+        mineFinancialTask();
     }
 }

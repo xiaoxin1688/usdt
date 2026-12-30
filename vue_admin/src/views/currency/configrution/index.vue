@@ -113,7 +113,7 @@
         <!-- <el-table-column label="id" align="center" prop="id" /> -->
         <el-table-column label="图标" align="center" prop="logo">
           <template slot-scope="scope">
-            <img :src="scope.row.logo" style="width: 30px" />
+             <img :src="currencyIcon(scope.row.coin, scope.row.logo)" style="width: 30px" />
           </template>
         </el-table-column>
         <el-table-column
@@ -383,7 +383,7 @@
               <el-table-column type="selection" width="50" align="center" />
               <el-table-column label="图标" align="center" prop="logo">
                 <template slot-scope="scope">
-                  <img :src="scope.row.logo" style="width: 30px" />
+                   <img :src="currencyIcon(scope.row.coin, scope.row.logo)" style="width: 30px" />
                 </template>
               </el-table-column>
               <el-table-column
@@ -418,6 +418,7 @@
 </template>
 
 <script>
+import { currencyIcon } from '@/utils/currencyIcon';
 import {
   listConfiguration,
   getCurrency,
@@ -509,6 +510,7 @@ export default {
   },
 
   methods: {
+    currencyIcon,
     /**筛选当前交易所 */
     changeCoin(e) {
       this.currentMarket = this.coinList.filter((item) => {

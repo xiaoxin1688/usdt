@@ -4,6 +4,7 @@ import { getCoinListApi, getMt5Amount } from '@/api/trade/index.js'
 import { socketDict } from '@/config/dict'
 import { _div, _sub, _mul, priceFormat, _toFixed } from '@/utils/decimal'
 import { _coinWebSocket } from '@/plugin/socket/index'
+import PubSub from 'pubsub-js'
 
 export const useTradeStore = defineStore('trade', {
   state: () => {
@@ -62,7 +63,9 @@ export const useTradeStore = defineStore('trade', {
         contractList: 'contractCoinList'
       }
       let tempAllCoinPriceInfo = {}
-      this.secondContractCoinList.splice(0, this.secondContractCoinList.length)
+      Object.values(keyMap).forEach((listName) => {
+        this[listName].splice(0, this[listName].length)
+      })
       for (const key in keyMap) {
         if (Object.hasOwnProperty.call(res.data, key)) {
           const tempList = res.data[key]
@@ -116,13 +119,17 @@ export const useTradeStore = defineStore('trade', {
         })
 
         // 订阅事件
+        if (this.token) PubSub.unsubscribe(this.token)
         this.token = PubSub.subscribe(socketDict.DETAIL, (key, data) => {
           // 处理接收到的数据
           let tempData = data.data.tick || data.data
 
-          if (data.symbol === 'XAU') {
-            data.symbol = 'xau'
-          }
+          const symbol = this.allCoinPriceInfo[data.symbol]
+            ? data.symbol
+            : this.allCoinPriceInfo[data.symbol?.toLowerCase()]
+              ? data.symbol.toLowerCase()
+              : data.symbol?.toUpperCase()
+          if (!this.allCoinPriceInfo[symbol]) return
           // detail 数据
           let tempObj = {
             open: priceFormat(tempData.open),
@@ -137,15 +144,15 @@ export const useTradeStore = defineStore('trade', {
           //   return
           // }
 
-          if (this.allCoinPriceInfo[data.symbol]?.volume2) {
-            tempObj.volume = this.allCoinPriceInfo[data.symbol]?.volume2
-            tempObj.volume24 = this.allCoinPriceInfo[data.symbol]?.volume2
+          if (this.allCoinPriceInfo[symbol]?.volume2) {
+            tempObj.volume = this.allCoinPriceInfo[symbol]?.volume2
+            tempObj.volume24 = this.allCoinPriceInfo[symbol]?.volume2
           }
 
           // 当天开盘价
           if (!data.origin && Number(tempObj.openPrice) <= 0) {
             tempObj.openPrice = tempObj.open
-            this.allCoinPriceInfo[data.symbol].openPrice = tempObj.open
+            this.allCoinPriceInfo[symbol].openPrice = tempObj.open
           }
 
           if (!['kline'].includes(data.origin)) {
@@ -174,9 +181,9 @@ export const useTradeStore = defineStore('trade', {
               2
             )
             tempObj.change = Math.abs(tempChange) < 0.01 ? '0.01' : tempChange
-            if (this.allCoinPriceInfo[data.symbol]) {
+            if (this.allCoinPriceInfo[symbol]) {
               for (const key in tempObj) {
-                this.allCoinPriceInfo[data.symbol][key] = tempObj[key]
+                this.allCoinPriceInfo[symbol][key] = tempObj[key]
               }
             }
           }

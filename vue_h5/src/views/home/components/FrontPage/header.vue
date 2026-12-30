@@ -11,19 +11,22 @@
         </van-swipe-item>
       </van-swipe>
       <div class="top">
-        <div @click="$router.push('/home')">
-          <Logo></Logo>
-        </div>
+         <button class="profileBtn" @click="openSideBar" title="个人中心" aria-label="个人中心">
+           <img src="/resource/images/light/avatar.png" class="rightImg" alt="" />
+         </button>
         <div>
           <button
-            class="serviceBtn"
+             v-if="mainStroe.getCustomerServiceList.length"
+             class="serviceBtn"
             @click="openService"
             :title="'客服'"
             :aria-label="'客服'"
           >
             <img src="/resource/images/light/kefu.svg" class="serviceIcon" />
           </button>
-          <img src="/resource/images/light/avatar.png" class="rightImg" @click="openSideBar" />
+           <button class="langBtn" @click="$router.push('/language-selection')" :title="_t18('sidebar_language')" :aria-label="_t18('sidebar_language')">
+             <img :src="languageIcon(mainStroe.language) || '/resource/images/light/language.png'" class="langIcon" alt="" />
+           </button>
         </div>
     </div>
   </div>
@@ -78,6 +81,8 @@ import { publiceNotice, noticeList } from '@/api/common/index'
 import { computed } from 'vue'
 import SideBar from '@/views/home/sidebar/index.vue'
 import { dispatchCustomEvent } from '@/utils'
+import { _t18 } from '@/utils/public'
+import { languageIcon } from '@/utils/languageIcon'
 const show = ref(false)
 const openSideBar = () => {
   show.value = true
@@ -117,7 +122,8 @@ const dataList = computed(() => {
 
 const linkTo = (item) => {
   mainStroe.setTradeStatus(Number(0))
-  $router.push(`/trade?symbol=${item.coin}`)
+  mainStroe.setTradeFlag(0)
+  $router.push({ path: '/trade', query: { symbol: item.coin, tab: 'secondContract' } })
 }
 const carouselList = ref([])
 // 公告
@@ -258,6 +264,16 @@ onMounted(async () => {
       transform: scale(1.05);
     }
   }
+  .profileBtn, .langBtn {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .langIcon { width: 30px; height: 30px; object-fit: cover; border-radius: 50%; }
   /* 右侧容器与头像对齐 */
   > div:last-child {
     display: flex;

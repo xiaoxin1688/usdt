@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { setLanguage } from '../plugin/i18n'
+import { resolveLocale, setLanguage } from '../plugin/i18n'
 import { storageDict } from '@/config/dict'
 import { dict, getPlatFormConfigApi, getSettingConfigApi } from '@/api/common/index.js'
 import { TIMEZONE_DICT } from '@/config/index'
@@ -140,6 +140,11 @@ export const useMainStore = defineStore('main', {
     getLogoList: (state) => {
       return state.settingConfig.LOGO_SETTING || {}
     },
+    getSiteTitle: (state) => {
+      const title = state.settingConfig.LOGO_SETTING?.siteTitle
+      if (typeof title === 'string' && title.trim() === 'Matrixport') return 'Smart Dex'
+      return typeof title === 'string' && title.trim() ? title.trim() : __config._APP_META_TITLE
+    },
     //登录注册图形验证码
     getISCode: (state) => {
       if (state.settingConfig.MARKET_URL == undefined) {
@@ -158,6 +163,8 @@ export const useMainStore = defineStore('main', {
     },
     // 获取客服配置
     getCustomerServiceList: (state) => {
+      const staff = state.settingConfig.SUPPORT_STAFF_SETTING || []
+      if (!staff.length) return []
       if (
         [
           'trustwallet',
@@ -177,7 +184,7 @@ export const useMainStore = defineStore('main', {
         script.type = 'text/javascript'
         script.src = `/platform/${__config._APP_ENV}/customer.min.js?${+new Date()}`
         document.body.append(script)
-        let tempObj = { ...state.settingConfig.SUPPORT_STAFF_SETTING[0] }
+         let tempObj = { ...staff[0] }
         if (['rxce'].includes(__config._APP_ENV)) {
           // SaleSmartly
           tempObj.callback = () => {
@@ -210,7 +217,7 @@ export const useMainStore = defineStore('main', {
         )
       ) {
         // 美洽
-        let tempObj = { ...state.settingConfig.SUPPORT_STAFF_SETTING[0] }
+         let tempObj = { ...staff[0] }
         tempObj.getUrl = () => {
           const userStore = useUserStore()
           let userId = userStore.userInfo.user?.userId || ''
@@ -218,7 +225,7 @@ export const useMainStore = defineStore('main', {
         }
         return [tempObj]
       }
-      return state.settingConfig.SUPPORT_STAFF_SETTING || []
+       return staff
     }
   },
   actions: {
@@ -229,6 +236,7 @@ export const useMainStore = defineStore('main', {
       const res = await getSettingConfigApi()
       if (res.code == 200) {
         this.settingConfig = res.data
+        document.title = this.getSiteTitle
         this.setTimeZone()
         this.getLanguageList()
         // if (res.data.PLAYING_SETTING[0].name == '自选') {
@@ -308,6 +316,7 @@ export const useMainStore = defineStore('main', {
      * @param {*} language
      */
     setLanguage(language) {
+      language = resolveLocale(language)
       if (this.language != language) {
         this.language = language
         localStorage.setItem(storageDict.LANGUAGE, language)

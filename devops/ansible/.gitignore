@@ -1,0 +1,4 @@
+artifacts/
+*.retry
+__pycache__/
+inventory/production.yml

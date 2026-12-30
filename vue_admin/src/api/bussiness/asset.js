@@ -35,6 +35,15 @@ export function updateAsset(data) {
   })
 }
 
+// 调整玩家冻结金额，正数增加冻结，负数减少冻结
+export function freezeAsset(data) {
+  return request({
+    url: '/bussiness/asset/freeze',
+    method: 'put',
+    data: data
+  })
+}
+
 // 删除玩家资产
 export function delAsset(userId) {
   return request({

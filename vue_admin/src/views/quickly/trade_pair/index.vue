@@ -116,7 +116,7 @@
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column label="图标" align="center" prop="logo">
           <template slot-scope="scope">
-            <img :src="scope.row.logo" style="width: 30px" />
+             <img :src="currencyIcon(scope.row.coin, scope.row.logo)" style="width: 30px" />
           </template>
         </el-table-column>
 
@@ -418,6 +418,7 @@
 </template>
 
 <script>
+import { currencyIcon } from '@/utils/currencyIcon';
 import {
   listConfig,
   getConfig,
@@ -517,6 +518,7 @@ export default {
   // },
 
   methods: {
+    currencyIcon,
     saveCopyCoin() {
       saveCopy(this.copyForm).then((res) => {
         if (res.code == 200) {

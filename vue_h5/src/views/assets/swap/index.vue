@@ -33,8 +33,8 @@
         <div class="right" @click="showAction('from')">
           {{ list1Current?.coin?.toLocaleUpperCase() }}
           <div class="svgImg">
-            <!-- from容器输入框使用本地SVG图标 -->
-            <svg-load :name="list1Current?.coin?.toLowerCase()" class="icon"></svg-load>
+            <svg-load v-if="isSpriteIcon(list1Current)" :name="list1Current.icon" class="icon" />
+            <image-load v-else :filePath="swapIcon(list1Current)" class="iconImg" />
           </div>
         </div>
       </div>
@@ -57,12 +57,8 @@
         <div class="right" @click="showAction('to')">
           {{ list2Current?.coin?.toLocaleUpperCase() }}
           <div class="svgImg">
-            <image-load
-              :filePath="list2Current?.icon"
-              class="iconImg"
-              v-if="list2Current?.icon?.length > 10"
-            />
-            <svg-load :name="list2Current?.icon" class="icon" v-else></svg-load>
+            <svg-load v-if="isSpriteIcon(list2Current)" :name="list2Current.icon" class="icon" />
+            <image-load v-else :filePath="swapIcon(list2Current)" class="iconImg" />
           </div>
         </div>
       </div>
@@ -95,13 +91,8 @@
         @click="selectCoin(item, index)"
       >
         <div class="svgImg">
-          <!-- from容器使用本地SVG图标 -->
-          <svg-load :name="item.coin?.toLowerCase()" class="icon" v-if="flag === 'from'"></svg-load>
-          <!-- to容器保持原有逻辑 -->
-          <template v-else>
-            <image-load :filePath="item.icon" alt="" class="iconImg" v-if="item?.icon?.length > 10" />
-            <svg-load :name="item.icon" class="icon" v-else></svg-load>
-          </template>
+          <svg-load v-if="isSpriteIcon(item)" :name="item.icon" class="icon" />
+          <image-load v-else :filePath="swapIcon(item)" alt="" class="iconImg" />
         </div>
         <div>
           <p>{{ item.coin?.toLocaleUpperCase() }}</p>
@@ -114,7 +105,7 @@
 <script setup>
 import { DIFF_ISFREEZE } from '@/config/index'
 import { useFreeze } from '@/hook/useFreeze'
-const { _isFreeze } = useFreeze()
+const { _isFreeze } = useFreeze(true)
 import { showToast } from 'vant'
 import { _t18 } from '@/utils/public'
 import { useToast } from '@/hook/useToast'
@@ -122,6 +113,7 @@ const { _toast } = useToast()
 import { rate, toExchange } from '@/api/account'
 import { debounce } from 'lodash'
 import { priceFormat } from '@/utils/decimal.js'
+import { currencyIcon } from '@/utils/currencyIcon'
 import Amount from './../components/applyAmount.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useAccountStore } from '@/store/account/index'
@@ -145,6 +137,11 @@ const list1Current = ref({}) //显示的币种列表
 const list2Current = ref({})
 const list1Coin = ref(0) //显示的币种
 const list2Coin = ref(0)
+const spriteCoins = new Set(['usdt', 'eth', 'bnb', 'xrp'])
+const isSpriteIcon = (item) =>
+  spriteCoins.has(item?.coin?.toLowerCase()) && item?.icon?.toLowerCase() === item?.coin?.toLowerCase()
+const swapIcon = (item) =>
+  currencyIcon(item?.coin, item?.icon?.includes('/') ? item.icon : '')
 // 当前币种的余额（一定取最新的）
 const availableAmount = computed(() => {
   let data = ''
@@ -378,6 +375,7 @@ const submitForm = debounce(() => {
     total: fromNum.value
   }
   toExchange(params).then((res) => {
+    if (res.purchaseBlocked) return
     if (res.code == '200') {
       // 兑换成功，请稍后查看
       _toast('swap_success', ['aams'])

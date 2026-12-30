@@ -212,6 +212,7 @@
         v-loading="loading"
         :data="assetList"
         @selection-change="handleSelectionChange"
+        @row-click="handleRowClick"
       >
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column type="index" width="50" align="center" />
@@ -228,6 +229,11 @@
           label="占用资产"
           align="center"
           prop="occupiedAmount"
+        />
+        <el-table-column
+          label="冻结余额"
+          align="center"
+          prop="frozenAmount"
         />
         <el-table-column
           label="可用资产"
@@ -274,6 +280,41 @@
       />
     </TableContentBox>
     <!-- 添加或修改玩家资产对话框 -->
+    <el-dialog title="修改冻结余额" :visible.sync="freezeOpen" width="520px" append-to-body>
+      <el-form label-width="140px">
+        <el-form-item label="币种">
+          <span>{{ freezeForm.symbol && freezeForm.symbol.toUpperCase() }}</span>
+        </el-form-item>
+        <el-form-item label="总资产">
+          <span>{{ formatAmount(freezeForm.amout) }}</span>
+        </el-form-item>
+        <el-form-item label="当前可用余额">
+          <span>{{ formatAmount(freezeForm.availableAmount) }}</span>
+        </el-form-item>
+        <el-form-item label="当前冻结余额">
+          <span>{{ formatAmount(freezeForm.frozenAmount) }}</span>
+        </el-form-item>
+        <el-form-item label="增加/减少冻结" required>
+          <el-input
+            v-model="freezeForm.freezeDelta"
+            placeholder="正数增加冻结，负数减少冻结"
+            clearable
+            @input="freezeError = ''"
+          />
+          <div v-if="freezeError" class="el-form-item__error">{{ freezeError }}</div>
+        </el-form-item>
+        <el-form-item label="调整后可用">
+          <span>{{ formatAmount(adjustedAvailable) }}</span>
+        </el-form-item>
+        <el-form-item label="调整后冻结">
+          <span>{{ formatAmount(adjustedFrozen) }}</span>
+        </el-form-item>
+      </el-form>
+      <div slot="footer" class="dialog-footer">
+        <el-button type="primary" @click="submitFreeze">保存修改</el-button>
+        <el-button @click="freezeOpen = false">取消</el-button>
+      </div>
+    </el-dialog>
     <el-dialog :title="title" :visible.sync="open" width="500px" append-to-body>
       <el-form ref="form" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="备注" prop="remark">
@@ -304,6 +345,7 @@ import {
   delAsset,
   addAsset,
   updateAsset,
+  freezeAsset,
 } from "@/api/bussiness/asset";
 
 export default {
@@ -329,6 +371,9 @@ export default {
       title: "",
       // 是否显示弹出层
       open: false,
+      freezeOpen: false,
+      freezeError: "",
+      freezeForm: {},
       // 查询参数
       queryParams: {
         params: {
@@ -367,6 +412,18 @@ export default {
         ],
       },
     };
+  },
+  computed: {
+    adjustedAvailable() {
+      const available = Number(this.freezeForm.availableAmount || 0);
+      const delta = Number(this.freezeForm.freezeDelta || 0);
+      return available - delta;
+    },
+    adjustedFrozen() {
+      const frozen = Number(this.freezeForm.frozenAmount || 0);
+      const delta = Number(this.freezeForm.freezeDelta || 0);
+      return frozen + delta;
+    },
   },
   created() {
     this.getList();
@@ -427,6 +484,52 @@ export default {
       this.ids = selection.map((item) => item.userId);
       this.single = selection.length !== 1;
       this.multiple = !selection.length;
+    },
+    handleRowClick(row) {
+      this.freezeForm = {
+        userId: row.userId,
+        symbol: row.symbol,
+        type: row.type,
+        amout: row.amout,
+        availableAmount: row.availableAmount,
+        frozenAmount: row.frozenAmount || 0,
+        freezeDelta: "",
+      };
+      this.freezeError = "";
+      this.freezeOpen = true;
+    },
+    formatAmount(value) {
+      const amount = Number(value || 0);
+      return Number.isFinite(amount) ? amount.toFixed(6) : "0.000000";
+    },
+    submitFreeze() {
+      const value = String(this.freezeForm.freezeDelta || "").trim();
+      if (!value) {
+        this.freezeError = "请输入增减冻结金额";
+        return;
+      }
+      if (!/^-?(?:\d+)(?:\.\d{1,6})?$/.test(value) || Number(value) === 0) {
+        this.freezeError = "请输入有效的增减冻结金额，最多 6 位小数";
+        return;
+      }
+      if (this.adjustedAvailable < -0.0000001) {
+        this.freezeError = "冻结金额不能超过当前可用余额";
+        return;
+      }
+      if (this.adjustedFrozen < -0.0000001) {
+        this.freezeError = "减少冻结金额不能超过当前冻结余额";
+        return;
+      }
+      freezeAsset({
+        userId: this.freezeForm.userId,
+        symbol: this.freezeForm.symbol,
+        type: this.freezeForm.type,
+        freezeDelta: value,
+      }).then(() => {
+        this.$modal.msgSuccess("冻结余额修改成功");
+        this.freezeOpen = false;
+        this.getList();
+      });
     },
     /** 新增按钮操作 */
     handleAdd() {

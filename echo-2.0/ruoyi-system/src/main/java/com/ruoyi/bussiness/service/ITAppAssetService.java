@@ -10,6 +10,7 @@ import com.ruoyi.bussiness.domain.TAppAsset;
 import com.ruoyi.bussiness.domain.TAppUser;
 import com.ruoyi.bussiness.domain.vo.AssetTransFundsVO;
 import com.ruoyi.bussiness.domain.vo.UserBonusVO;
+import com.ruoyi.bussiness.domain.vo.AssetFreezeVO;
 
 
 /**
@@ -105,4 +106,6 @@ public interface ITAppAssetService extends IService<TAppAsset> {
     String transferFunds(AssetTransFundsVO assetTransFundsVo);
 
     List<TAppAsset> tAppAssetService();
+
+    TAppAsset adjustFrozenAmount(AssetFreezeVO freezeVO, Long operatorId, boolean operatorAdmin);
 }

@@ -1,0 +1,229 @@
+---
+- name: Update the already running production deployment
+  hosts: app
+  become: true
+  gather_facts: false
+  vars:
+    backup_dir: "{{ app_root }}/backups/ansible/{{ release_id }}"
+    stage_dir: "{{ app_root }}/.ansible-stage/{{ release_id }}"
+    required_artifacts: [echo2-admin.jar, echo2-api.jar, admin.tar.gz, h5.tar.gz, SHA256SUMS, BUILDINFO]
+  pre_tasks:
+    - name: Require release parameters
+      ansible.builtin.assert:
+        that:
+          - release_id is defined
+          - release_artifact_dir is defined
+        fail_msg: Pass release_id and an absolute release_artifact_dir with -e.
+
+    - name: Validate release parameters
+      ansible.builtin.assert:
+        that:
+          - release_id is match('^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$')
+          - release_artifact_dir is match('^/')
+          - groups['app'] | length == 1
+
+    - name: Check local release files
+      ansible.builtin.stat:
+        path: "{{ release_artifact_dir }}/{{ item }}"
+      loop: "{{ required_artifacts }}"
+      register: release_files
+      delegate_to: localhost
+      become: false
+
+    - name: Require complete local release
+      ansible.builtin.assert:
+        that: release_files.results | map(attribute='stat.exists') | min
+
+    - name: Verify artifact checksums on controller
+      ansible.builtin.command:
+        cmd: sha256sum --check SHA256SUMS
+        chdir: "{{ release_artifact_dir }}"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+
+    - name: Check current production paths and unused release paths
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: false
+      loop:
+        - "{{ app_admin_jar }}"
+        - "{{ app_api_jar }}"
+        - "{{ app_admin_web }}"
+        - "{{ app_h5_web }}"
+        - "{{ backup_dir }}"
+        - "{{ stage_dir }}"
+      register: paths_before_release
+
+    - name: Require existing regular artifacts and a new release ID
+      ansible.builtin.assert:
+        that:
+          - paths_before_release.results[0].stat.isreg | default(false)
+          - paths_before_release.results[1].stat.isreg | default(false)
+          - paths_before_release.results[2].stat.isdir | default(false)
+          - paths_before_release.results[3].stat.isdir | default(false)
+          - not paths_before_release.results[4].stat.exists
+          - not paths_before_release.results[5].stat.exists
+        fail_msg: Production paths changed or release ID already used; inspect before updating.
+
+    - name: Require existing services running
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ item }}"]
+      loop: ["{{ app_admin_service }}", "{{ app_api_service }}", nginx]
+      changed_when: false
+
+  tasks:
+    - name: Create backup and staging directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ app_root }}/backups/ansible", mode: '0700' }
+        - { path: "{{ backup_dir }}", mode: '0700' }
+        - { path: "{{ app_root }}/.ansible-stage", mode: '0700' }
+        - { path: "{{ stage_dir }}", mode: '0700' }
+        - { path: "{{ stage_dir }}/web-admin", mode: '0755' }
+        - { path: "{{ stage_dir }}/web-h5", mode: '0755' }
+
+    - name: Back up running JAR files
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ backup_dir }}/{{ item.name }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0600'
+      loop:
+        - { src: "{{ app_admin_jar }}", name: echo2-admin.jar }
+        - { src: "{{ app_api_jar }}", name: echo2-api.jar }
+
+    - name: Back up current frontend directories
+      ansible.builtin.command:
+        argv: [cp, -a, "{{ item.src }}", "{{ backup_dir }}/{{ item.name }}"]
+      loop:
+        - { src: "{{ app_admin_web }}", name: web-admin }
+        - { src: "{{ app_h5_web }}", name: web-h5 }
+
+    - name: Upload new JAR files
+      ansible.builtin.copy:
+        src: "{{ release_artifact_dir }}/{{ item }}.jar"
+        dest: "{{ stage_dir }}/{{ item }}.jar"
+        owner: root
+        group: root
+        mode: '0644'
+      loop: [echo2-admin, echo2-api]
+
+    - name: Extract new frontend distributions
+      ansible.builtin.unarchive:
+        src: "{{ release_artifact_dir }}/{{ item.archive }}"
+        dest: "{{ stage_dir }}/{{ item.path }}"
+        owner: root
+        group: root
+      loop:
+        - { archive: admin.tar.gz, path: web-admin }
+        - { archive: h5.tar.gz, path: web-h5 }
+
+    - name: Check staged entry pages
+      ansible.builtin.stat:
+        path: "{{ stage_dir }}/{{ item }}/index.html"
+      loop: [web-admin, web-h5]
+      register: staged_pages
+
+    - name: Require both staged pages
+      ansible.builtin.assert:
+        that: staged_pages.results | map(attribute='stat.exists') | min
+
+    - name: Activate and verify the new release
+      block:
+        - name: Replace live JAR files atomically
+          ansible.builtin.command:
+            argv: [mv, -Tf, "{{ stage_dir }}/{{ item.name }}.jar", "{{ item.path }}"]
+          loop:
+            - { name: echo2-admin, path: "{{ app_admin_jar }}" }
+            - { name: echo2-api, path: "{{ app_api_jar }}" }
+
+        - name: Park current admin frontend
+          ansible.builtin.command:
+            argv: [mv, -T, "{{ app_admin_web }}", "{{ stage_dir }}/parked-web-admin"]
+
+        - name: Activate new admin frontend
+          ansible.builtin.command:
+            argv: [mv, -T, "{{ stage_dir }}/web-admin", "{{ app_admin_web }}"]
+
+        - name: Park current H5 frontend
+          ansible.builtin.command:
+            argv: [mv, -T, "{{ app_h5_web }}", "{{ stage_dir }}/parked-web-h5"]
+
+        - name: Activate new H5 frontend
+          ansible.builtin.command:
+            argv: [mv, -T, "{{ stage_dir }}/web-h5", "{{ app_h5_web }}"]
+
+        - name: Restart existing Java services
+          ansible.builtin.systemd:
+            name: "{{ item }}"
+            state: restarted
+          loop: ["{{ app_admin_service }}", "{{ app_api_service }}"]
+
+        - name: Verify application and frontend
+          ansible.builtin.include_tasks: "{{ playbook_dir }}/../tasks/health.yml"
+
+      rescue:
+        - name: Prepare original JAR files for restoration
+          ansible.builtin.copy:
+            src: "{{ backup_dir }}/{{ item.name }}.jar"
+            dest: "{{ stage_dir }}/restore-{{ item.name }}.jar"
+            remote_src: true
+            owner: root
+            group: root
+            mode: '0644'
+          loop:
+            - { name: echo2-admin }
+            - { name: echo2-api }
+
+        - name: Restore original JAR files atomically
+          ansible.builtin.command:
+            argv: [mv, -Tf, "{{ stage_dir }}/restore-{{ item.name }}.jar", "{{ item.path }}"]
+          loop:
+            - { name: echo2-admin, path: "{{ app_admin_jar }}" }
+            - { name: echo2-api, path: "{{ app_api_jar }}" }
+
+        - name: Find parked original frontends
+          ansible.builtin.stat:
+            path: "{{ stage_dir }}/parked-{{ item }}"
+          loop: [web-admin, web-h5]
+          register: parked_frontends
+
+        - name: Check live frontend paths during recovery
+          ansible.builtin.stat:
+            path: "{{ item }}"
+          loop: ["{{ app_admin_web }}", "{{ app_h5_web }}"]
+          register: recovery_live_paths
+
+        - name: Park failed frontends where original directories moved
+          ansible.builtin.command:
+            argv: [mv, -T, "{{ item.path }}", "{{ stage_dir }}/failed-{{ item.name }}"]
+          loop:
+            - { path: "{{ app_admin_web }}", name: web-admin, index: 0 }
+            - { path: "{{ app_h5_web }}", name: web-h5, index: 1 }
+          when: parked_frontends.results[item.index].stat.exists and recovery_live_paths.results[item.index].stat.exists
+
+        - name: Restore parked original frontends
+          ansible.builtin.command:
+            argv: [mv, -T, "{{ stage_dir }}/parked-{{ item.name }}", "{{ item.path }}"]
+          loop:
+            - { path: "{{ app_admin_web }}", name: web-admin, index: 0 }
+            - { path: "{{ app_h5_web }}", name: web-h5, index: 1 }
+          when: parked_frontends.results[item.index].stat.exists
+
+        - name: Restart restored Java services
+          ansible.builtin.systemd:
+            name: "{{ item }}"
+            state: restarted
+          loop: ["{{ app_admin_service }}", "{{ app_api_service }}"]
+
+        - name: Report failed release
+          ansible.builtin.fail:
+            msg: "Release {{ release_id }} failed; original artifacts restored from backup."

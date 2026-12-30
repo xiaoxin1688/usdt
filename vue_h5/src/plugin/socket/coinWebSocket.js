@@ -15,6 +15,8 @@ export default class CoinWebSocket {
    * socket 实例
    */
   ws = null
+  stopped = false
+  reconnectTimer = null
 
   // 已连接
   WS_READY_STATE_OPEN = 1
@@ -26,6 +28,7 @@ export default class CoinWebSocket {
   }
 
   init() {
+    if (this.stopped) return
     let url = `${this.url}/${uuidv4()}`
     this.ws = new WebSocket(url)
     this.ws.onopen = this.onOpen
@@ -93,6 +96,8 @@ export default class CoinWebSocket {
    * 关闭
    */
   close = () => {
+    this.stopped = true
+    clearTimeout(this.reconnectTimer)
     this.ws?.close()
   }
 
@@ -100,18 +105,24 @@ export default class CoinWebSocket {
    * 连接异常
    */
   onError = () => {
-    this.reconnect()
+    this.ws?.close()
   }
 
   /**
    * 连接关闭
    */
-  onClose = () => {}
+  onClose = () => {
+    if (!this.stopped) this.reconnect()
+  }
 
   /**
    * 重新连接
    */
   reconnect = () => {
-    setTimeout(this.init.apply(this), 3 * 1000)
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null
+      this.init()
+    }, 3 * 1000)
   }
 }

@@ -118,7 +118,8 @@ const $router = useRouter()
 const linkTo = (item) => {
   if (!['latcoin'].includes(__config._APP_ENV)) {
     mainStroe.setTradeStatus(Number(0))
-    $router.push(`/trade?symbol=${item.coin}`)
+    mainStroe.setTradeFlag(0)
+    $router.push({ path: '/trade', query: { symbol: item.coin, tab: 'secondContract' } })
   } else {
     mainStroe.setTradeStatus(Number(0))
     $router.push(`/tradeU?symbol=${item.coin}`)

@@ -34,7 +34,7 @@
       <div class="item" v-if="!currentEntruset">
         <div>{{ _t18(`option_now_price`) }}</div>
         <div class="fw-num numItem">
-          {{ tradeStore.allCoinPriceInfo[itemHistroy.coinSymbol].close }}
+           {{ tradeStore.allCoinPriceInfo[itemHistroy.coinSymbol]?.close ?? '--' }}
           {{ itemHistroy.baseSymbol ? itemHistroy.baseSymbol.toUpperCase() : '' }}
         </div>
       </div>
@@ -83,7 +83,7 @@
             formatExpectedProfitColor(
               Number(itemHistroy.betContent),
               itemHistroy.openPrice,
-              tradeStore.allCoinPriceInfo[itemHistroy.coinSymbol].close
+               tradeStore.allCoinPriceInfo[itemHistroy.coinSymbol]?.close
             )
           "
         >
@@ -91,7 +91,7 @@
             formatExpectedProfit(
               Number(itemHistroy.betContent),
               itemHistroy.openPrice,
-              tradeStore.allCoinPriceInfo[itemHistroy.coinSymbol].close,
+               tradeStore.allCoinPriceInfo[itemHistroy.coinSymbol]?.close,
               itemHistroy.betAmount,
               itemHistroy.rate
             )
@@ -124,7 +124,7 @@ import { HISTORY_SNIPASTE } from '@/config/index'
 import { _toFixed } from '@/utils/decimal'
 import { formatTime } from '@/utils/filters'
 import { _timeFormat } from '@/utils/public'
-import { watchEffect, onMounted } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 import { useTradeStore } from '@/store/trade/index'
 
 import {
@@ -149,29 +149,22 @@ const props = defineProps({
     }
   }
 })
-const flag = ref(false)
-const isUpdate = ref(false)
-onMounted(() => {
-  countdown.value = props.itemHistroy.time ? props.itemHistroy.time : 0
-  flag.value = true
-})
 const emit = defineEmits(['recombine', 'updateRecord'])
-watchEffect(() => {
-  if (countdown.value >= 0) {
-    isUpdate.value = true
-    setTimeout(() => {
-      countdown.value--
-    }, 1000)
-  } else {
-    if (!props.currentEntruset && countdown.value !== 0 && flag.value) {
-      emit('recombine', props.itemHistroy, countdown.value)
-      if (isUpdate.value) {
-        isUpdate.value = false
-        emit('updateRecord')
-      }
+let timer
+let lastRefresh = 0
+onMounted(() => {
+  if (props.currentEntruset) return
+  const tick = () => {
+    countdown.value = Math.max(0, Math.ceil((props.itemHistroy.closeTime - Date.now()) / 1000))
+    if (countdown.value === 0 && Date.now() - lastRefresh >= 5000) {
+      lastRefresh = Date.now()
+      emit('updateRecord')
     }
   }
+  tick()
+  timer = setInterval(tick, 1000)
 })
+onUnmounted(() => clearInterval(timer))
 
 // 分享
 const sharedImg = (model) => {

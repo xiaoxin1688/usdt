@@ -41,7 +41,7 @@ import { useTradeStore } from '@/store/trade'
 const tradeStore = useTradeStore()
 import { useRoute } from 'vue-router'
 const $route = useRoute()
-import { computed, onMounted } from 'vue'
+import { computed } from 'vue'
 import SecondContract from './components/tradeSecondContract.vue'
 import BBTrading from './components/tradeBBTrading.vue'
 import Ustandard from './components/tradeUstandard.vue'
@@ -54,7 +54,15 @@ const headerList = computed(() => {
   ]
 })
 const currentIndex = ref(
-  mainStore.tradeFlag - mainStore.isOption < 0 ? 0 : mainStore.tradeFlag - mainStore.isOption
+  { secondContract: 0, spot: 1, contract: 2 }[$route.query.tab] ??
+    Math.max(0, Math.min(2, Number(mainStore.tradeFlag) || 0))
+)
+watch(
+  () => $route.query.tab,
+  (tab) => {
+    const index = { secondContract: 0, spot: 1, contract: 2 }[tab]
+    if (index !== undefined) currentIndex.value = index
+  }
 )
 // 切换组件
 const currentComponent = computed(() => {
@@ -116,9 +124,6 @@ watch(
   },
   { immediate: true }
 )
-onMounted(()=>{
-  tradeStore.getCoinList()
-})
 </script>
 
 <style lang="scss" scoped>

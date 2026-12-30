@@ -65,6 +65,8 @@ public interface TAppAssetMapper extends BaseMapper<TAppAsset>
 
     int updateByUserId(TAppAsset tAppAsset);
 
+    int updateFrozenAsset(TAppAsset tAppAsset);
+
     int  noSettlementAssetByUserId(Map<String,Object> params);
 
     int reduceAssetByUserId(Map<String, Object> params);

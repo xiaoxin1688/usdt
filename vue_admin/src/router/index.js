@@ -192,6 +192,7 @@ Router.prototype.replace = function push(location) {
 
 export default new Router({
   mode: "hash", // 去掉url中的#history
+  base: process.env.BASE_URL,
   scrollBehavior: () => ({ y: 0 }),
   routes: constantRoutes,
 });

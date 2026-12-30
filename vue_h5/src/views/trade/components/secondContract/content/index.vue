@@ -44,7 +44,7 @@
       :currentEntruset="currentEntruset"
       :itemHistroy="item"
       v-for="item in historyNewList"
-      :key="item.userId"
+      :key="item.id"
       @recombine="remove"
       @updateRecord="updateRecord"
       @shareRevenue="shareRevenue"
@@ -141,32 +141,14 @@ watch(
     }
   }
 )
-/**过滤倒计时 */
-const fifterTimeDown = (data) => {
-  if (data.length > 0) {
-    if (!currentEntruset.value) {
-      data.forEach((element, i) => {
-        if (element.time <= 0) {
-          data.splice(i, 1)
-        }
-      })
-    }
-    return data
-  } else {
-    return data
-  }
-}
 const remove = (item, num) => {
-  if (num < 0) {
-    historyNewList.value.forEach((element, index) => {
-      if (element.userId === item.userId) {
-        historyNewList.value.splice(index, 1)
-      }
-    })
-  }
+  updateRecord()
 }
 // 完成更新
+let lastRecordRefresh = 0
 const updateRecord = () => {
+  if (Date.now() - lastRecordRefresh < 3000) return
+  lastRecordRefresh = Date.now()
   getNumber(0)
   getNumber(1)
   getList(currentEntruset.value)
@@ -184,7 +166,7 @@ const getList = async (status) => {
       } else {
         firstNum.value = result.length
       }
-      historyList.value = fifterTimeDown(result)
+      historyList.value = result
       historyNewList.value = historyList.value
       filterEyes()
       closeToast()
@@ -260,16 +242,16 @@ const settlementNotification = () => {
   settlementKey.value = PubSub.subscribe(socketDict.SETTLEMENT, (key, data) => {
     const { type } = JSON.parse(data.date.message)
     if (type == 3) {
-      console.log(888)
-      getList(0)
-      getList(1)
+      getNumber(0)
+      getNumber(1)
+      getList(currentEntruset.value)
       userStore.getUserInfo()
     }
   })
 }
 settlementNotification()
 onUnmounted(() => {
-  settlementKey && PubSub.unsubscribe(settlementKey)
+  if (settlementKey.value) PubSub.unsubscribe(settlementKey.value)
 })
 const submit = () => {
   if (DIFF_ISFREEZE.includes(__config._APP_ENV)) {

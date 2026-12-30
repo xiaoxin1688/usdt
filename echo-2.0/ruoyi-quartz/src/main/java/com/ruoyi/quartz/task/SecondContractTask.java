@@ -14,7 +14,10 @@ import com.ruoyi.common.utils.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.annotation.Resource;
 import java.math.BigDecimal;
@@ -33,6 +36,8 @@ public class SecondContractTask {
     @Resource
     private ITSecondContractOrderService secondContractOrderService;
     @Resource
+    private PlatformTransactionManager transactionManager;
+    @Resource
     private RedisCache redisCache;
     @Resource
     private ITAppAssetService assetService ;
@@ -50,22 +55,46 @@ public class SecondContractTask {
     private RedisUtil redisUtil;
     @Value("${api-redis-stream.names}")
     private String redisStreamNames;
+    @Value("${spring.quartz.auto-startup:true}")
+    private boolean quartzAutoStartup;
+    @Value("${SECOND_CONTRACT_SETTLEMENT_FROM:0}")
+    private long settlementFrom;
+
+    @Scheduled(fixedDelay = 1000)
+    public void settleNewOrders() {
+        if (!quartzAutoStartup && settlementFrom > 0) {
+            settleOrders(new Date(settlementFrom));
+        }
+    }
 
     public void secondContract() {
+        settleOrders(null);
+    }
+
+    private void settleOrders(Date createdAfter) {
         try {
             //查找所有正在参与的秒合约订单  状态为参与中  结束时间小于当前时间
-            List<TSecondContractOrder> list = secondContractOrderService.list(
-                    new LambdaQueryWrapper<TSecondContractOrder>()
-                            .eq(TSecondContractOrder::getStatus, "0")
-                            .lt(TSecondContractOrder::getCloseTime,new Date().getTime())
-            );
+            LambdaQueryWrapper<TSecondContractOrder> query = new LambdaQueryWrapper<TSecondContractOrder>()
+                    .eq(TSecondContractOrder::getStatus, 0)
+                    .lt(TSecondContractOrder::getCloseTime, System.currentTimeMillis());
+            if (createdAfter != null) {
+                query.ge(TSecondContractOrder::getCreateTime, createdAfter);
+            }
+            List<TSecondContractOrder> list = secondContractOrderService.list(query);
             for (TSecondContractOrder order : list) {
-                TAppUser tAppUser = appUserService.selectTAppUserByUserId(order.getUserId());
-                settlement(order, tAppUser);
+                try {
+                    new TransactionTemplate(transactionManager).execute(status -> {
+                        TAppUser tAppUser = appUserService.selectTAppUserByUserId(order.getUserId());
+                        settlement(order, tAppUser);
+                        return null;
+                    });
+                } catch (Exception e) {
+                    log.error("秒合约结算失败, orderId={}", order.getId(), e);
+                }
             }
 
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("查询到期秒合约订单失败", e);
         }
 
     }
@@ -95,6 +124,10 @@ public class SecondContractTask {
             TSecondCoinConfig one = secondCoinConfigService.getOne(new LambdaQueryWrapper<TSecondCoinConfig>().eq(TSecondCoinConfig::getCoin, coinSymbol));
             if(one != null && 2!=one.getType()){
                 newPrice=redisCache.getCacheObject(CachePrefix.CURRENCY_PRICE.getPrefix() + order.getCoinSymbol().toUpperCase());
+            }
+            if (newPrice == null) newPrice = redisCache.getCacheObject(CachePrefix.CURRENCY_PRICE.getPrefix() + order.getCoinSymbol().toLowerCase());
+            if (newPrice == null) {
+                throw new IllegalStateException("缺少行情价格: " + order.getCoinSymbol());
             }
             if(0 != order.getSign()){
                 newPrice=getClosePrice(openPrice,newPrice, sign,type);
@@ -229,7 +262,9 @@ public class SecondContractTask {
             order.setStatus(1);
             order.setRewardAmount(returnAmount);
             order.setSign(sign);
-            secondContractOrderService.updateById(order);
+            if (!secondContractOrderService.updateById(order)) {
+                throw new IllegalStateException("更新结算订单失败: " + order.getId());
+            }
 
 //            //秒合约打码
 //            Setting setting = settingService.get(SettingEnum.ADD_MOSAIC_SETTING.name());
@@ -244,8 +279,9 @@ public class SecondContractTask {
             HashMap<String, Object> object = new HashMap<>();
             object.put("settlement","3");
             redisUtil.addStream(redisStreamNames,object);
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (RuntimeException e) {
+            log.error("秒合约结算失败, orderId={}, coin={}", order.getId(), order.getCoinSymbol(), e);
+            throw e;
         }
 
     }

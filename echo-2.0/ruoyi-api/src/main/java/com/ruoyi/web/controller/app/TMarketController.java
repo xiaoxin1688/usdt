@@ -58,8 +58,9 @@ public class TMarketController {
             }
             BigDecimal openPrice = KLoader.OPEN_PRICE.get(s.getCoin());
             s.setOpen(Objects.isNull(openPrice)?BigDecimal.ZERO:openPrice.add(bigDecimal));
-            if(s.getMarket().equals("metal")){
+            if(s.getMarket().equals("metal") || s.getMarket().equals("mt5")){
                 BigDecimal currentlyPrice = redisCache.getCacheObject(CachePrefix.CURRENCY_PRICE.getPrefix() + s.getCoin());
+                if (currentlyPrice == null) currentlyPrice = redisCache.getCacheObject(CachePrefix.CURRENCY_PRICE.getPrefix() + s.getCoin().toLowerCase());
                 s.setAmount(Objects.isNull(currentlyPrice)?BigDecimal.ZERO:currentlyPrice);
             }else{
                 BigDecimal currentlyPrice = redisCache.getCacheObject(CachePrefix.CURRENCY_PRICE.getPrefix() + s.getCoin().toLowerCase());

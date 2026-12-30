@@ -7,6 +7,7 @@ import lombok.Data;
  */
 @Data
 public class LogoSetting {
+    private String siteTitle;
     private String logo;
     private String logoA;
     private String logoB;

@@ -12,13 +12,8 @@
           <div class="rightTop fw-bold">UID：{{ userId }}</div>
         </template>
       </Copy>
-      <!-- 钱包地址 -->
-      <div class="rightBot">
-           <Copy :data="address">
-      <template #copyMsg>
-        <p>{{ _hideAddress(address) }}</p>
-      </template>
-    </Copy>
+       <div class="rightBot">
+         {{ _t18('credit_score') }}：{{ userStore.userInfo.detail?.credits ?? 100 }}
       </div>
     </div>
   </div>
@@ -31,12 +26,10 @@ import Copy from '@/components/common/Copy/index.vue'
 import { useUserStore } from '@/store/user/index'
 import { useMainStore } from '@/store/index'
 import { computed } from 'vue'
-import { _hideAddress } from '@/utils/public'
 // const vipClass = ref(0) //vip等级
 const userStore = useUserStore()
 const mainStore = useMainStore()
 const userId = computed(() => userStore.userInfo.user?.userId)
-const address = computed(() => userStore.userInfo.user?.address)
 const userAccount = computed(() => {
   let temp = userStore.userInfo.asset?.filter((item) => {
     return item.symbol == 'usdt' && item.type == 1

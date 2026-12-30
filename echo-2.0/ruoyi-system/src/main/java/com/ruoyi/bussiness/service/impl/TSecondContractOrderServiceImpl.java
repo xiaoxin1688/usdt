@@ -155,6 +155,9 @@ public class TSecondContractOrderServiceImpl extends ServiceImpl<TSecondContract
             BigDecimal amount = order.getBetAmount();
             TAppUser user = appUserMapper.selectTAppUserByUserId(loginIdAsLong);
             TSecondPeriodConfig secondPeriodConfig = itSecondPeriodConfigService.getById(order.getPeriodId());
+            if (secondPeriodConfig == null || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+                return MessageUtils.message("order_amount_limit");
+            }
             //判断金额上下限
             if(secondPeriodConfig.getMaxAmount().compareTo(amount)<0 || secondPeriodConfig.getMinAmount().compareTo(amount) > 0){
                 return MessageUtils.message("order_amount_limit");
@@ -177,7 +180,7 @@ public class TSecondContractOrderServiceImpl extends ServiceImpl<TSecondContract
             order.setUserId(user.getUserId());
             order.setOrderNo(serialId);
             order.setCreateTime(date);
-            order.setCloseTime(date.getTime()+(order.getType()-2)* 1000L);//60秒后的时间)
+            order.setCloseTime(date.getTime()+order.getType()* 1000L);
             order.setUserAddress(user.getAddress());
             order.setStatus(0);
             order.setBetAmount(order.getBetAmount());
@@ -187,6 +190,9 @@ public class TSecondContractOrderServiceImpl extends ServiceImpl<TSecondContract
             TSecondCoinConfig one = tSecondCoinConfigMapper.selectOne(new LambdaQueryWrapper<TSecondCoinConfig>().eq(TSecondCoinConfig::getCoin, order.getCoinSymbol().toUpperCase()));
             if(one != null && 2!=one.getType()){
                 price=redisCache.getCacheObject(CachePrefix.CURRENCY_PRICE.getPrefix() + order.getCoinSymbol().toUpperCase());
+            }
+            if (price == null) {
+                return MessageUtils.message("withdraw.refresh");
             }
             order.setOpenPrice(price);
             order.setSign(0);
@@ -223,7 +229,7 @@ public class TSecondContractOrderServiceImpl extends ServiceImpl<TSecondContract
                 return MessageUtils.message("withdraw.refresh");
             }
         }catch (Exception e){
-            log.info(JSONObject.toJSONString(e));
+            log.error("秒合约下单失败, coin={}", order.getCoinSymbol(), e);
         }
         return  MessageUtils.message("withdraw.refresh");
     }

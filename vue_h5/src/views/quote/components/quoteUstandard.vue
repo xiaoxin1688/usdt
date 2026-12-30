@@ -38,7 +38,8 @@ const toSort=(v)=>{
 import { useRouter } from 'vue-router'
 const router = useRouter()
 const linkTo=(item)=>{
-  router.push(`/trade?symbol=${item.coin}`)
+  mainStore.setTradeFlag(2)
+  router.push({ path: '/trade', query: { symbol: item.coin, tab: 'contract' } })
 }
 </script>
 

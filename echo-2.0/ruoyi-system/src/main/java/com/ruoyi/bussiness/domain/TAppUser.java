@@ -70,8 +70,10 @@ private static final long serialVersionUID=1L;
     /**
      * 0正常1冻结
      */
-    @Excel(name = "是否冻结",dictType = "user_status")
+    @Excel(name = "禁止提现",dictType = "user_status")
     private Integer status;
+    /** 0 允许购买，1 禁止购买。 */
+    private Integer purchaseDisabled;
     /**
      * 总打码量
      */

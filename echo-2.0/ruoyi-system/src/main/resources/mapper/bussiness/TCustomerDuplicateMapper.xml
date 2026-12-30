@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.bussiness.mapper.TCustomerDuplicateMapper">
+    <resultMap id="TCustomerDuplicateResult" type="com.ruoyi.bussiness.domain.TCustomerDuplicate">
+        <id property="id" column="id"/>
+        <result property="phone" column="phone"/>
+        <result property="phoneNormalized" column="phone_normalized"/>
+        <result property="address" column="address"/>
+        <result property="addressNormalized" column="address_normalized"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <select id="countRecords" resultType="java.lang.Long">
+        select count(1) from t_customer_duplicate
+    </select>
+
+    <select id="selectByNormalized" resultMap="TCustomerDuplicateResult">
+        select id, phone, phone_normalized, address, address_normalized, create_by, create_time
+        from t_customer_duplicate
+        where
+        <choose>
+            <when test="field == 'phone'">phone_normalized = #{value}</when>
+            <when test="field == 'address'">address_normalized = #{value}</when>
+            <otherwise>1 = 0</otherwise>
+        </choose>
+        limit 1
+    </select>
+
+    <insert id="insertIgnore" parameterType="com.ruoyi.bussiness.domain.TCustomerDuplicate">
+        insert ignore into t_customer_duplicate
+        (phone, phone_normalized, address, address_normalized, create_by, create_time)
+        values
+        (#{phone}, #{phoneNormalized}, #{address}, #{addressNormalized}, #{createBy}, now())
+    </insert>
+
+    <select id="selectAllForExport" resultMap="TCustomerDuplicateResult">
+        select id, phone, phone_normalized, address, address_normalized, create_by, create_time
+        from t_customer_duplicate
+        order by id asc
+    </select>
+</mapper>

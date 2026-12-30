@@ -87,11 +87,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         w.receipt_real_amount receiptRealAmount,
         w.receipt_coin receiptCoin,
         u.is_test isTest,
-        r.u_amount uamount
+        (select max(r.u_amount) from t_app_wallet_record r
+         where r.serial_id = w.serial_id and r.type in (2, 8, 50)) uamount
         FROM
         t_withdraw w
         LEFT JOIN t_app_user u ON w.user_id = u.user_id
-        left join t_app_wallet_record r on r.serial_id = w.serial_id and (r.type  = '2' or r.type  = '8' or r.type  = '50')
         <where>
             <if test="orderType!=null and orderType!='' and orderType!='-1'">
                 <choose>
@@ -142,7 +142,6 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                 </if>
         </if>
         </where>
-        group by w.serial_id
         order by w.create_time desc
     </select>
 

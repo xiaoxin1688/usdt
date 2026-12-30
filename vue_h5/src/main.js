@@ -9,7 +9,7 @@ import _ from 'lodash'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router/index'
-import { setupI18n } from './plugin/i18n/index'
+import { resolveLocale, setupI18n } from './plugin/i18n/index'
 import * as publicFun from '@/utils/public'
 import { useTradeStore } from '@/store/trade/index'
 import { useMainStore } from '@/store/index.js'
@@ -61,10 +61,7 @@ Promise.all([
 ]).then(async () => {
   const currentLanguage = mainStore.languageList.filter((item) => item.isDefault === 'Y')
   // 判断语言列表中是否存在缓存语言 若不存在 使用默认语言
-  let defaultLanguage = mainStore.language || ''
-  if (!defaultLanguage && currentLanguage.length) {
-    defaultLanguage = currentLanguage[0].dictValue
-  }
+  const defaultLanguage = resolveLocale(mainStore.language || currentLanguage[0]?.dictValue)
   const i18n = await setupI18n(defaultLanguage)
   app.use(i18n)
   app.mount('#app')

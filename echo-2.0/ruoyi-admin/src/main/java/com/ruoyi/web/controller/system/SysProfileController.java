@@ -26,6 +26,7 @@ import com.ruoyi.framework.web.service.TokenService;
 import com.ruoyi.system.service.ISysUserService;
 
 import javax.annotation.Resource;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -53,6 +54,12 @@ public class SysProfileController extends BaseController
     {
         LoginUser loginUser = getLoginUser();
         SysUser user = loginUser.getUser();
+        SysUser savedUser = userService.selectUserById(user.getUserId());
+        if (savedUser != null && !Objects.equals(user.getAvatar(), savedUser.getAvatar()))
+        {
+            user.setAvatar(savedUser.getAvatar());
+            tokenService.setLoginUser(loginUser);
+        }
         AjaxResult ajax = AjaxResult.success(user);
         ajax.put("roleGroup", userService.selectUserRoleGroup(loginUser.getUsername()));
         ajax.put("postGroup", userService.selectUserPostGroup(loginUser.getUsername()));

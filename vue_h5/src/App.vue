@@ -112,6 +112,7 @@ const event_toastChange = (e) => {
  * 冻结弹窗 isFreeze= '2'
  */
 const showIsFreezePopup = ref(false)
+const showPurchaseBlockedPopup = ref(false)
 
 /**
  * 用户信息改变监听回调事件
@@ -131,6 +132,9 @@ const event_userInfoChange = (e) => {
 // 冻结弹窗
 const event_freezePopup = () => {
   showIsFreezePopup.value = true
+}
+const event_purchaseBlocked = () => {
+  showPurchaseBlockedPopup.value = true
 }
 
 /**
@@ -187,11 +191,13 @@ onMounted(() => {
   document.addEventListener('event_serviceChange', event_serviceChange)
   document.addEventListener('event_userInfoChange', event_userInfoChange)
   document.addEventListener('event_freezePopup', event_freezePopup)
+  document.addEventListener('event_purchaseBlocked', event_purchaseBlocked)
 })
 onUnmounted(() => {
   document.removeEventListener('event_toastChange', event_toastChange)
   document.removeEventListener('event_serviceChange', event_serviceChange)
   document.removeEventListener('event_freezePopup', event_freezePopup)
+  document.removeEventListener('event_purchaseBlocked', event_purchaseBlocked)
 
   ownCoinKey && PubSub.unsubscribe(ownCoinKey)
   userStatusKey && PubSub.unsubscribe(userStatusKey)
@@ -230,6 +236,16 @@ onUnmounted(() => {
     @confirm="confirmFreezeDialog"
   >
   </van-dialog>
+  <van-dialog
+    v-model:show="showPurchaseBlockedPopup"
+    :title="_t18('notify')"
+    :message="_t18('account_frozen')"
+    theme="round-button"
+    confirmButtonColor="#4069e7"
+    :confirmButtonText="_t18('btnConfirm')"
+    :close-on-click-overlay="false"
+    :close-on-popstate="false"
+  />
 </template>
 
 <style lang="scss">

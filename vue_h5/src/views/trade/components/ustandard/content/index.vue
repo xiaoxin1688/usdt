@@ -233,7 +233,7 @@
 import { _mul, _div, _toFixed } from '@/utils/decimal'
 import { DIFF_ISFREEZE } from '@/config/index'
 import { useFreeze } from '@/hook/useFreeze'
-const { _isFreeze } = useFreeze()
+const { _isFreeze } = useFreeze(true)
 import Handicap from '../../common/handicap.vue'
 import OrderListBox from './OrderList.vue'
 import { _t18 } from '@/utils/public'
@@ -313,35 +313,6 @@ const selectNum = (item) => {
   transactionNum.value = item.name
   showPopoverNum.value = false
 }
-// 切换币种：重置价格、数量，杠杆变化
-watch(
-  () => props.coinInfo.coin,
-  (n) => {
-      delegateTotal.value = ''
-      setTradePrice()
-      if (tradeStore.contractCoinList.length) {
-        numList.value = []
-        transactionNum.value = ''
-        let newcoin = {}
-        tradeStore.contractCoinList.forEach((element) => {
-          if (element.coin === n) {
-            contractObj.value = element
-            newcoin = element
-            return
-          }
-        })
-        if (newcoin?.leverage) {
-          newcoin.leverage.split(',').forEach((ele) => {
-            numList.value.push({
-              name: ele + 'X',
-              id: ele
-            })
-          })
-        }
-        transactionNum.value = numList.value[0].name
-      }
-  }
-)
 // 监听滑块，修改数量（手）
 watch(
   () => sliderValue.value,
@@ -481,9 +452,12 @@ const bearableValue = computed(() => {
 })
 // 初始化杠杆倍数
 const init = () => {
+  delegateTotal.value = ''
+  setTradePrice()
+  numList.value = []
+  transactionNum.value = ''
+  contractObj.value = {}
   if (tradeStore.contractCoinList.length) {
-    numList.value = []
-    transactionNum.value = ''
     tradeStore.contractCoinList.forEach((element) => {
       if (element.coin === props.coinInfo.coin) {
         contractObj.value = element
@@ -495,12 +469,13 @@ const init = () => {
             })
           })
         }
-        transactionNum.value = numList.value[0].name
+        transactionNum.value = numList.value[0]?.name || ''
         return
       }
     })
   }
 }
+watch([() => props.coinInfo.coin, () => tradeStore.contractCoinList], init, { immediate: true })
 
 /**
  * 买入/卖出按钮
@@ -521,6 +496,9 @@ const buyOrSellForm = (type) => {
     type: type, //0买入 1卖出
     delegateType: transactionLabel.value //委托类型0市价 1限价
   }
+  if (!data.leverage || Number(data.leverage) <= 0) {
+    return showToast('Please select leverage')
+  }
   if (
     !/^[1-9]\d*(\.\d{1,6})?$|^0(\.\d{1,6})?$/.test(data.delegatePrice) ||
     Number(data.delegatePrice) === 0
@@ -538,6 +516,10 @@ const buyOrSellForm = (type) => {
       duration: 0
     })
     submitUcontract(data).then((res) => {
+      if (res.purchaseBlocked) {
+        closeToast()
+        return
+      }
       if (res.code === 200) {
         // !type ? '买入' : '卖出'}成功`
         _toast('quote_addSuccess')

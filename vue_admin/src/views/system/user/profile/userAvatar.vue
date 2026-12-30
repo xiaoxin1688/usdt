@@ -137,11 +137,9 @@ export default {
     uploadImg() {
       this.$refs.cropper.getCropBlob(data => {
         let formData = new FormData();
-        formData.append("avatarfile", data);
-        console.log(formData)
+        formData.append("avatarfile", data, "avatar.png");
         uploadAvatar(formData).then(response => {
           this.open = false;
-          console.log(response)
           // this.options.img = __config._BASE_API + response.imgUrl;
           this.options.img = response.imgUrl;
           store.commit('SET_AVATAR', this.options.img);
@@ -159,6 +157,13 @@ export default {
       this.options.img = store.getters.avatar
       this.visible = false;
       window.removeEventListener("resize", this.resizeHandler)
+    }
+  },
+  watch: {
+    'user.avatar'(avatar) {
+      if (!this.open && avatar) {
+        this.options.img = avatar;
+      }
     }
   }
 };

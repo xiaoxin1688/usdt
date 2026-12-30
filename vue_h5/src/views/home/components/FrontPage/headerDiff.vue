@@ -1,13 +1,13 @@
 <!-- 首页 -->
 <template>
   <div>
-    <van-popup v-model:show="show" position="right" class="sidebar" @close="closeSideBar">
+    <van-popup v-model:show="show" position="left" class="sidebar" @close="closeSideBar">
       <SideBar @closeSideBar="closeSideBar"></SideBar>
     </van-popup>
     <div class="top">
-      <div>
-        <Logo></Logo>
-      </div>
+      <button class="profileBtn" @click="openSideBar" title="个人中心" aria-label="个人中心">
+        <img src="/resource/images/light/avatar.png" class="rightImg" alt="" />
+      </button>
       <div>
         <button
           class="langBtn"
@@ -16,11 +16,8 @@
           :aria-label="$t('sidebar_language')"
         >
           <span class="langText">{{ currentLang?.remark || $t('sidebar_language') }}</span>
-          <image-load
-            v-if="currentLang?.imgUrl"
-            :filePath="currentLang.imgUrl"
-            class="langIcon"
-          />
+           <img v-if="languageIcon(mainStroe.language)" :src="languageIcon(mainStroe.language)" class="langIcon" alt="" />
+           <image-load v-else-if="currentLang?.imgUrl" :filePath="currentLang.imgUrl" class="langIcon" />
           <svg-load
             v-else-if="currentLang?.dictValue"
             :name="currentLang?.dictValue"
@@ -28,7 +25,6 @@
           />
           <img v-else src="/resource/images/light/language.png" class="langIcon" />
         </button>
-        <img src="/resource/images/light/avatar.png" class="rightImg" @click="openSideBar" />
       </div>
     </div>
     <div class="carousel">
@@ -93,6 +89,7 @@ import { publiceNotice, noticeList } from '@/api/common/index'
 import { computed } from 'vue'
 import SideBar from '@/views/home/sidebar/index.vue'
 import { dispatchCustomEvent } from '@/utils'
+import { languageIcon } from '@/utils/languageIcon'
 const show = ref(false)
 const openSideBar = () => {
   show.value = true
@@ -141,7 +138,8 @@ const dataList = computed(() => {
 
 const linkTo = (item) => {
   mainStroe.setTradeStatus(Number(0))
-  $router.push(`/trade?symbol=${item.coin}`)
+  mainStroe.setTradeFlag(0)
+  $router.push({ path: '/trade', query: { symbol: item.coin, tab: 'secondContract' } })
 }
 const carouselList = ref([])
 // 公告
@@ -181,10 +179,8 @@ onMounted(async () => {
   max-width: var(--ex-max-width);
   width: 100vw;
   height: 100vh;
-  right: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  transition: transform right left var(--van-duration-base);
+  right: auto;
+  left: 0;
 }
 .top {
   height: 52px;
@@ -194,6 +190,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  .profileBtn { border: 0; background: transparent; padding: 0; display: inline-flex; cursor: pointer; }
   // transform: translateX(-50%);
   // width: calc(100% - 30px); /* 减去两侧的间距 */
   .leftImg {

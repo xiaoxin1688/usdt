@@ -3,11 +3,25 @@
 import { useMainStore } from '@/store/index.js'
 import { _toView } from '../../utils/public'
 import { useRouter } from 'vue-router'
-import { computed } from 'vue'
+import { computed, reactive } from 'vue'
 const router = useRouter()
 
 const mainStore = useMainStore()
 let currentTab = ref({})
+const failedImages = reactive(new Set())
+
+const iconNames = {
+  home: 'wap-home-o',
+  quote: 'chart-trending-o',
+  trade: 'exchange',
+  financial: 'gold-coin-o',
+  trade_tab5: 'chart-trending-o',
+  assets: 'balance-o'
+}
+
+const iconUrl = (item) => (currentTab.value.key === item.key ? item.checkedImgUrl : item.imgUrl)
+const canShowImage = (url) =>
+  !!url && !(location.protocol === 'https:' && url.startsWith('http:')) && !failedImages.has(url)
 
 const getTabbarList = computed(() => {
   return mainStore.getTabbarList.filter((elem) => elem.isOpen)
@@ -33,15 +47,16 @@ watch(
         <div class="item" @click="_toView(item.linkUrl)">
           <div class="itemTop">
             <image-load
-              :filePath="item.checkedImgUrl"
-              v-show="currentTab.key == item.key"
+              v-if="canShowImage(iconUrl(item))"
+              :filePath="iconUrl(item)"
               class="tabbarImg"
+              @error="failedImages.add(iconUrl(item))"
             />
-            <image-load
-              :filePath="item.imgUrl"
-              v-show="currentTab.key != item.key"
-              v-cloak
-              class="tabbarImg"
+            <van-icon
+              v-else
+              :name="iconNames[item.key] || 'apps-o'"
+              :class="{ active: currentTab.key === item.key }"
+              class="tabbarImg tabbarIcon"
             />
           </div>
           <div :class="{ name: true, active: currentTab.key == item.key }" class="text-ellipsis2">
@@ -102,5 +117,15 @@ watch(
 .tabbarImg {
   width: 20px;
   height: 20px;
+}
+.tabbarIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  color: var(--ex-passive-font-color);
+  &.active {
+    color: rgb(240, 185, 11);
+  }
 }
 </style>

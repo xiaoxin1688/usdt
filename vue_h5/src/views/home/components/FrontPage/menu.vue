@@ -84,7 +84,8 @@ const routeLink = (link) => {
     getOpenPopupContent()
   } else if (link === '/trade') {
     mainStroe.setTradeStatus(Number(0))
-    $router.push(link)
+    mainStroe.setTradeFlag(0)
+    $router.push({ path: '/trade', query: { tab: 'secondContract' } })
   } else if (link.includes('http')) {
     location.href = link
   } else {

@@ -19,6 +19,7 @@ import { filterKeyCoin} from '@/utils/filters'
 import Filter from './common/filter.vue'
 import CurrencyItem from '@/components/CurrencyList/currencyItem.vue'
 import { useTradeStore } from '@/store/trade'
+import { useMainStore } from '@/store/index'
 import { onMounted } from 'vue'
 const props = defineProps({
   searchName: {
@@ -26,6 +27,7 @@ const props = defineProps({
   }
 })
 const tradeStore = useTradeStore()
+const mainStore = useMainStore()
 const currentCoinList = computed(() => {
   let tempList = tradeStore.spotCoinList
   return tempList
@@ -37,7 +39,8 @@ const toSort = (v) => {
 import { useRouter } from 'vue-router'
 const router = useRouter()
 const linkTo=(item)=>{
-  router.push(`/trade?symbol=${item.coin}`)
+  mainStore.setTradeFlag(1)
+  router.push({ path: '/trade', query: { symbol: item.coin, tab: 'spot' } })
 }
 </script>
 

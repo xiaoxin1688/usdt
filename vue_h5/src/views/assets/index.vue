@@ -126,7 +126,8 @@ const assetDetails = computed(() => {
     ) {
       let obj = {}
       obj['keyong'] = priceFormat(item.availableAmount)
-      // rxce冻结金额=占用+冻结
+      // 订单占用与后台冻结合并显示在“占用”栏，冻结字段不覆盖订单占用。
+      let frozenAmount = Number(item.frozenAmount || 0)
       if (DIFF_FREEZE_ASSETS.includes(__config._APP_ENV)) {
         let temp = 0
         if (freezeList.value) {
@@ -136,10 +137,9 @@ const assetDetails = computed(() => {
             }
           })
         }
-        obj['zhanyong'] = priceFormat(_add(item.occupiedAmount, temp))
-      } else {
-        obj['zhanyong'] = priceFormat(item.occupiedAmount)
+        frozenAmount += temp
       }
+      obj['zhanyong'] = priceFormat(_add(item.occupiedAmount, frozenAmount))
       obj['zhehe'] = priceFormat(item.exchageAmount)
       if (item.symbol == 'usdt') {
         obj['icon'] = 'usdt'

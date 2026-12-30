@@ -1,0 +1,15 @@
+---
+# 已从现网只读核对；服务、Nginx 和 Java 配置由现网继续管理。
+app_root: /opt/prsapp
+app_admin_jar: /opt/prsapp/echo-2.0/ruoyi-admin/target/echo2-admin.jar
+app_api_jar: /opt/prsapp/echo-2.0/ruoyi-api/target/echo2-api.jar
+app_admin_web: /opt/prsapp/web-admin
+app_h5_web: /opt/prsapp/web-h5
+app_admin_service: prsapp-admin
+app_api_service: prsapp-api
+app_admin_port: 8120
+app_api_port: 8220
+app_preview_port: 8088
+app_health:
+  admin: { path: /captchaImage, code: 200 }
+  api: { path: /api/app/market/list, code: 0 }

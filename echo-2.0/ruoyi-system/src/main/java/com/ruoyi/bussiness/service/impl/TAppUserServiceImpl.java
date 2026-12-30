@@ -144,6 +144,7 @@ public class TAppUserServiceImpl extends ServiceImpl<TAppUserMapper, TAppUser> i
         newUser.setWalletType(StringUtils.isEmpty(user.getWalletType()) ? WalletType.ETH.name() : user.getWalletType());
         newUser.setHost(user.getHost());
         newUser.setStatus(0);
+        newUser.setPurchaseDisabled(0);
         //生成邀请码  效验邀请码是否唯一
         List<String> maps = tAppUserMapper.selectActiveCodeList();
         if (maps != null && maps.size() > 0) {
@@ -175,7 +176,7 @@ public class TAppUserServiceImpl extends ServiceImpl<TAppUserMapper, TAppUser> i
         Setting setting1 = settingService.get(SettingEnum.LOGIN_REGIS_SETTING.name());
         if (Objects.nonNull(setting1)) {
             LoginRegisSetting loginRegisSetting = JSONUtil.toBean(setting1.getSettingValue(),LoginRegisSetting.class);
-            credits=loginRegisSetting.getCredits();
+            if (loginRegisSetting.getCredits() != null) credits=loginRegisSetting.getCredits();
         }
         tAppUserDetail.setCredits(credits);
         appUserDetailMapper.insertTAppUserDetail(tAppUserDetail);
@@ -249,9 +250,9 @@ public class TAppUserServiceImpl extends ServiceImpl<TAppUserMapper, TAppUser> i
         }
 
         TAppUserDetail tAppUserDetail = appUserDetailMapper.selectTAppUserDetailByUserId(tAppUser.getUserId());
-        tAppUserDetail.setWinNum(tAppUser.getWinNum()==null?0:tAppUser.getWinNum());
-        tAppUserDetail.setLoseNum(tAppUser.getLoseNum()==null?0:tAppUser.getLoseNum());
-        tAppUserDetail.setCredits(tAppUser.getCredits()==null?0:tAppUser.getCredits());
+        if (tAppUser.getWinNum() != null) tAppUserDetail.setWinNum(tAppUser.getWinNum());
+        if (tAppUser.getLoseNum() != null) tAppUserDetail.setLoseNum(tAppUser.getLoseNum());
+        if (tAppUser.getCredits() != null) tAppUserDetail.setCredits(tAppUser.getCredits());
         appUserDetailMapper.updateTAppUserDetail(tAppUserDetail);
 
         return i;
@@ -679,6 +680,7 @@ public class TAppUserServiceImpl extends ServiceImpl<TAppUserMapper, TAppUser> i
         tAppUser.setLoginPassword(SecurityUtils.encryptPassword(tAppUser.getLoginPassword()));
         tAppUser.setHost(IpUtils.getIpAddr());
         tAppUser.setLevel(0);
+        tAppUser.setPurchaseDisabled(tAppUser.getPurchaseDisabled() == null ? 0 : tAppUser.getPurchaseDisabled());
         //生成邀请码  效验邀请码是否唯一
         List<String> maps = tAppUserMapper.selectActiveCodeList();
         if (maps != null && maps.size() > 0) {
@@ -707,7 +709,7 @@ public class TAppUserServiceImpl extends ServiceImpl<TAppUserMapper, TAppUser> i
         Setting setting1 = settingService.get(SettingEnum.LOGIN_REGIS_SETTING.name());
         if (Objects.nonNull(setting1)) {
             LoginRegisSetting loginRegisSetting = JSONUtil.toBean(setting1.getSettingValue(),LoginRegisSetting.class);
-            credits=loginRegisSetting.getCredits();
+            if (loginRegisSetting.getCredits() != null) credits=loginRegisSetting.getCredits();
         }
         tAppUserDetail.setCredits(credits);
         appUserDetailMapper.insertTAppUserDetail(tAppUserDetail);

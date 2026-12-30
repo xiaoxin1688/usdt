@@ -1119,7 +1119,7 @@ CREATE TABLE `sys_job` (
 --
 
 INSERT INTO `sys_job` (`job_id`, `job_name`, `job_group`, `invoke_target`, `cron_expression`, `misfire_policy`, `concurrent`, `status`, `create_by`, `create_time`, `update_by`, `update_time`, `remark`) VALUES
-(103, '理财结算', 'DEFAULT', 'mineFinancialTask.mineFinancialTask', '0 0 0 1/1 * ? *', '1', '1', '0', 'admin', '2023-07-26 11:27:38', '', '2026-02-22 02:10:15', ''),
+(103, '理财结算', 'DEFAULT', 'mineFinancialTask.mineFinancialTask', '0 0 * * * ?', '1', '1', '0', 'admin', '2023-07-26 11:27:38', '', '2026-02-22 02:10:15', ''),
 (104, '秒合约结算', 'DEFAULT', 'secondContractTask.secondContract', '*/1 * * * * ?', '1', '1', '0', 'admin', '2023-07-26 11:35:44', 'admin', '2026-02-22 02:10:13', ''),
 (105, 'U本位委托结算', 'DEFAULT', 'contractOrderTask.settMent', '*/1 * * * * ?', '1', '1', '0', 'admin', '2023-08-05 16:26:19', 'admin', '2026-02-22 02:10:16', ''),
 (106, 'U本位平仓结算', 'DEFAULT', 'contractPositionTask.settPosition', '*/1 * * * * ?', '1', '1', '0', 'admin', '2023-08-05 16:27:45', 'admin', '2026-02-22 02:10:18', ''),
@@ -3327,6 +3327,7 @@ CREATE TABLE `t_app_user` (
   `address` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT '' COMMENT '地址',
   `wallet_type` varchar(15) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT 'ETH' COMMENT '地址类型 ETH TRC',
   `status` int NOT NULL DEFAULT '0' COMMENT '0正常1冻结',
+  `purchase_disabled` tinyint NOT NULL DEFAULT '0' COMMENT '0允许购买1禁止购买',
   `totle_amont` decimal(20,6) DEFAULT NULL COMMENT '总打码量',
   `recharge_amont` decimal(20,6) DEFAULT NULL COMMENT '充值打码量',
   `buff` int DEFAULT NULL COMMENT '0正常 1包赢 2包输',
@@ -11523,7 +11524,7 @@ ALTER TABLE `t_app_sub_transfer`
 -- 使用表AUTO_INCREMENT `t_app_user`
 --
 ALTER TABLE `t_app_user`
-  MODIFY `user_id` bigint NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=339;
+  MODIFY `user_id` bigint NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=810000;
 
 --
 -- 使用表AUTO_INCREMENT `t_app_user_address`

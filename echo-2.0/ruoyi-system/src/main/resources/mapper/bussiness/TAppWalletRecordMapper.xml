@@ -260,7 +260,7 @@
         SELECT
         c.agencyId,
         c.agencyUserName,
-        IF( c.user_id IS NOT NULL, group_concat( c.user_id SEPARATOR ',' ), '' ) AS appAllUserId,
+        IFNULL(GROUP_CONCAT(c.user_id ORDER BY c.user_id SEPARATOR ','), '') AS appAllUserId,
         sum( c.recharge ) AS recharge,
         sum( c.withdraw ) AS withdraw,
         sum( c.sendBonus ) AS sendBonus,
@@ -301,7 +301,7 @@
             <if test="userId != null ">and c.user_id = #{userId}</if>
         </where>
         GROUP BY
-        c.agencyId
+        c.agencyId, c.agencyUserName
     </select>
     <select id="selectAgencyAppUserList" resultType="com.ruoyi.bussiness.domain.vo.AgencyAppUserDataVo"
             parameterType="com.ruoyi.bussiness.domain.TAppWalletRecord">

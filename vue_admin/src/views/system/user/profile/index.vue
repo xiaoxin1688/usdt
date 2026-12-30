@@ -82,6 +82,7 @@ export default {
     getUser() {
       getUserProfile().then(response => {
         this.user = response.data;
+        this.$store.commit('SET_AVATAR', response.data.avatar || '');
         this.roleGroup = response.roleGroup;
         this.postGroup = response.postGroup;
       });

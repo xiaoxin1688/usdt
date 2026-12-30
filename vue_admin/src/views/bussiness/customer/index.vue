@@ -42,6 +42,7 @@
           </div>
         </el-form-item>
         <el-form-item>
+          <el-button icon="el-icon-setting" @click="openLanguageSettings">语言管理</el-button>
           <el-button type="primary" @click="submitcustomerForm('customerForm')"
             >保存</el-button
           >
@@ -62,6 +63,7 @@
 </template>
 <script>
 import { getSettingConfig, saveSettingConfig } from "@/api/public.js";
+import { listType } from "@/api/system/dict/type";
 export default {
   components: {},
   data() {
@@ -75,6 +77,15 @@ export default {
     };
   },
   methods: {
+    async openLanguageSettings() {
+      const response = await listType({ dictType: 't_app_language', pageNum: 1, pageSize: 10 });
+      const languageDict = response.rows.find(item => item.dictType === 't_app_language');
+      if (languageDict) {
+        this.$router.push(`/system/dict-data/index/${languageDict.dictId}`);
+      } else {
+        this.$modal.msgError('未找到语言字典');
+      }
+    },
     /** 客服设置 */
     async getCustomerForm() {
       try {

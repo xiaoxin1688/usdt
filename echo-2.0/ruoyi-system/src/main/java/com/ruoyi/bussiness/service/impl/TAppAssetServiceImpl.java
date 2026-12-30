@@ -12,6 +12,7 @@ import java.util.Map;
 import com.ruoyi.bussiness.domain.*;
 import com.ruoyi.bussiness.domain.vo.AssetTransFundsVO;
 import com.ruoyi.bussiness.domain.vo.UserBonusVO;
+import com.ruoyi.bussiness.domain.vo.AssetFreezeVO;
 
 import com.ruoyi.bussiness.mapper.TAppAssetMapper;
 import com.ruoyi.bussiness.mapper.TAppUserMapper;
@@ -275,6 +276,7 @@ public class TAppAssetServiceImpl extends ServiceImpl<TAppAssetMapper, TAppAsset
         tAppAsset.setSymbol(coin);
         tAppAsset.setAmout(BigDecimal.ZERO);
         tAppAsset.setOccupiedAmount(BigDecimal.ZERO);
+        tAppAsset.setFrozenAmount(BigDecimal.ZERO);
         tAppAsset.setAvailableAmount(BigDecimal.ZERO);
         tAppAsset.setType(type);
         tAppAsset.setCreateTime(DateUtils.getNowDate());
@@ -360,5 +362,56 @@ public class TAppAssetServiceImpl extends ServiceImpl<TAppAssetMapper, TAppAsset
     public  List<TAppAsset> tAppAssetService() {
         List<TAppAsset> list = tAppAssetMapper.selectList(new LambdaQueryWrapper<TAppAsset>().eq(TAppAsset::getUserId, StpUtil.getLoginIdAsLong()).eq(TAppAsset::getSymbol, "usdt"));
         return list;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public TAppAsset adjustFrozenAmount(AssetFreezeVO freezeVO, Long operatorId, boolean operatorAdmin) {
+        if (freezeVO == null || freezeVO.getUserId() == null || StringUtils.isBlank(freezeVO.getSymbol())
+                || freezeVO.getType() == null || freezeVO.getFreezeDelta() == null
+                || freezeVO.getFreezeDelta().compareTo(BigDecimal.ZERO) == 0) {
+            throw new IllegalArgumentException("请输入增减冻结金额");
+        }
+        BigDecimal delta;
+        try {
+            delta = freezeVO.getFreezeDelta().setScale(6, java.math.RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException("冻结金额最多保留 6 位小数");
+        }
+        TAppUser target = tAppUserMapper.selectById(freezeVO.getUserId());
+        if (target == null) {
+            throw new IllegalArgumentException("玩家不存在");
+        }
+        if (!operatorAdmin && (StringUtils.isBlank(target.getAdminParentIds())
+                || !java.util.Arrays.asList(target.getAdminParentIds().split(","))
+                .contains(String.valueOf(operatorId)))) {
+            throw new IllegalArgumentException("无权调整该玩家资产");
+        }
+        TAppAsset asset = tAppAssetMapper.selectOne(new LambdaQueryWrapper<TAppAsset>()
+                .eq(TAppAsset::getUserId, freezeVO.getUserId())
+                .eq(TAppAsset::getSymbol, freezeVO.getSymbol().toLowerCase())
+                .eq(TAppAsset::getType, freezeVO.getType())
+                .last("FOR UPDATE"));
+        if (asset == null) {
+            throw new IllegalArgumentException("玩家资产不存在");
+        }
+        BigDecimal available = asset.getAvailableAmount() == null ? BigDecimal.ZERO : asset.getAvailableAmount();
+        BigDecimal frozen = asset.getFrozenAmount() == null ? BigDecimal.ZERO : asset.getFrozenAmount();
+        BigDecimal adjustedAvailable = available.subtract(delta);
+        BigDecimal adjustedFrozen = frozen.add(delta);
+        if (adjustedAvailable.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("冻结金额不能超过当前可用余额");
+        }
+        if (adjustedFrozen.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("减少冻结金额不能超过当前冻结余额");
+        }
+        asset.setAvailableAmount(adjustedAvailable);
+        asset.setFrozenAmount(adjustedFrozen);
+        asset.setUpdateBy(SecurityUtils.getUsername());
+        asset.setUpdateTime(DateUtils.getNowDate());
+        if (tAppAssetMapper.updateFrozenAsset(asset) != 1) {
+            throw new IllegalStateException("资产更新失败");
+        }
+        return asset;
     }
 }

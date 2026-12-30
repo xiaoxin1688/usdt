@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { useUserStore } from '@/store/user/index.js'
 import { showToast } from 'vant'
+import { dispatchCustomEvent } from '@/utils'
 
 let _axios = null
 /**
@@ -44,6 +45,10 @@ _axios.interceptors.response.use((response) => {
       let userStore = useUserStore()
       userStore.signOut()
       setTimeout(() => location.reload(), 10)
+    }
+    if (response.data?.msg === '账户已被冻结，请联系客服。') {
+      response.data.purchaseBlocked = true
+      dispatchCustomEvent('event_purchaseBlocked')
     }
     if (response.data && response.data.code > 0) {
       return Promise.resolve(response.data)

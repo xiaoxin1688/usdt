@@ -57,6 +57,12 @@ export default ({ mode }) =>
       })
     ],
     server: {
+      fs: {
+        allow: [
+          fileURLToPath(new URL('.', import.meta.url)),
+          fileURLToPath(new URL('../icon图标', import.meta.url))
+        ]
+      },
       // 是否在控制台输出服务器地址
       host: true,
       // 是否启用 https，设置为 true 则启用 http2

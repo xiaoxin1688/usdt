@@ -28,6 +28,7 @@ import com.ruoyi.framework.web.domain.Ticker24hVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 
 import javax.annotation.Resource;
 import java.math.BigDecimal;
@@ -46,9 +47,12 @@ public class BlockccService {
     private IKlineSymbolService klineSymbolService;
     @Resource
     private RedisCache redisCache;
+    @Value("${MARKET_TRADESWITCHER_TOKEN:}")
+    private String marketToken;
 
-    private static HashMap<String, List<String>> getTickDataService(String code, int klineType) {
-        String token = "70d68bdc898780281bdd557160f0509a-c-app";//alltick token
+    private HashMap<String, List<String>> getTickDataService(String code, int klineType) {
+        if (StringUtils.isEmpty(marketToken)) return new HashMap<>();
+        String token = marketToken;
         int kline_typeNew = klineType;
         String trace = UUID.randomUUID().toString();
         String query = "{\"trace\" : \"" + trace + "\",\"data\" : {\"code\" : \"" + code + "\",\"kline_type\" : " + kline_typeNew + ",\"kline_timestamp_end\" : 0,\"query_kline_num\" : 1000,\"adjust_type\": 0}}";

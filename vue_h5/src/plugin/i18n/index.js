@@ -5,6 +5,12 @@ import { DEFAULT_LANGUAGE } from '@/config'
  * i18n 实例
  */
 let i18nInstance = null
+const localeModules = import.meta.glob('./locales/*.json')
+
+export const resolveLocale = (locale) =>
+  typeof locale === 'string' && localeModules[`./locales/${locale}.json`]
+    ? locale
+    : DEFAULT_LANGUAGE
 
 /**
  * 创建i18n实例
@@ -13,17 +19,21 @@ let i18nInstance = null
  * 允许的语言 availableLocales
  */
 export const setupI18n = async (locale = DEFAULT_LANGUAGE) => {
+  const selectedLocale = resolveLocale(locale)
   let i18n = createI18n({
-    locale: locale,
-    fallbackLocale: locale,
+    locale: selectedLocale,
+    fallbackLocale: DEFAULT_LANGUAGE,
     availableLocales: [],
     globalInjection: true,
     silentTranslationWarn: true,
     legacy: false
   })
   i18nInstance = i18n
-  await loadLocaleMessages(i18n, locale)
-  setI18nLanguage(i18n, locale)
+  await loadLocaleMessages(i18n, DEFAULT_LANGUAGE)
+  if (selectedLocale !== DEFAULT_LANGUAGE) {
+    await loadLocaleMessages(i18n, selectedLocale)
+  }
+  setI18nLanguage(i18n, selectedLocale)
   return i18n
 }
 
@@ -34,6 +44,7 @@ export const setupI18n = async (locale = DEFAULT_LANGUAGE) => {
 import { useMainStore } from '@/store/index.js'
 
 export function setI18nLanguage(i18n, locale) {
+  locale = resolveLocale(locale)
   if (i18n.mode === 'legacy') {
     i18n.global.locale = locale
   } else {
@@ -53,8 +64,9 @@ export function setI18nLanguage(i18n, locale) {
 /**
  * 根据配置获取语言文件
  */
-export const loadLocaleMessages = async (i18n, locale = '') => {
-  const messages = await import(`./locales/${locale}.json`)
+export const loadLocaleMessages = async (i18n, locale = DEFAULT_LANGUAGE) => {
+  locale = resolveLocale(locale)
+  const messages = await localeModules[`./locales/${locale}.json`]()
   i18n.global.setLocaleMessage(locale, messages.default)
   return messages
 }
@@ -63,6 +75,8 @@ export const loadLocaleMessages = async (i18n, locale = '') => {
  * 切换语言
  */
 export const setLanguage = async (locale) => {
+  locale = resolveLocale(locale)
+  if (!i18nInstance) return
   if (!i18nInstance?.global?.availableLocales?.includes(locale)) {
     await loadLocaleMessages(i18nInstance, locale)
   }

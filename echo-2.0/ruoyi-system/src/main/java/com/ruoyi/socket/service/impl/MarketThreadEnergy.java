@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
@@ -31,6 +32,8 @@ import java.util.*;
 @EnableScheduling
 @Component
 public class MarketThreadEnergy {
+    @Value("${MARKET_TRADESWITCHER_TOKEN:}")
+    private String marketToken;
 
     @Resource
     private ITSecondCoinConfigService secondCoinConfigService;
@@ -40,6 +43,8 @@ public class MarketThreadEnergy {
     private ITCurrencySymbolService tCurrencySymbolService;
     @Resource
     private WebSocketUserManager webSocketUserManager;
+    @Resource
+    private MarketSymbolAllowlist marketSymbolAllowlist;
 
     private static final Set<String> coins = new HashSet<>();
 
@@ -75,15 +80,17 @@ public class MarketThreadEnergy {
     @Async
     @Scheduled(cron = "*/15 * * * * ?")
     public void marketThreadRun() throws URISyntaxException {
+        if (StringUtils.isEmpty(marketToken)) return;
         if (isOffDay()) {
             log.info("星期六星期日 不查");
             return;
         }
         for (String coinStr : coins) {
+            if (!marketSymbolAllowlist.allows(coinStr)) continue;
             Thread thread = new Thread(new Runnable() {
                 @Override
                 public void run() {
-                    String token = "70d68bdc898780281bdd557160f0509a-c-app";//alltick token
+                    String token = marketToken;
                     String code = coinStr;
                     try {
                         HashMap<String, List<String>> data = getTickData(token, code);

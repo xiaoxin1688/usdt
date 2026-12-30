@@ -116,7 +116,7 @@ service.interceptors.response.use(
           .then(() => {
             isRelogin.show = false;
             store.dispatch("LogOut").then(() => {
-              location.href = "/";
+              location.href = `${process.env.BASE_URL || "/admin/"}login`;
             });
           })
           .catch(() => {

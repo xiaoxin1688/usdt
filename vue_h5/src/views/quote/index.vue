@@ -28,8 +28,8 @@
         title-inactive-color="#5d626d"
         background="var(--ex-div-bgColor8)"
       >
-        <van-tab v-for="(item, index) in headerList" :key="index" :title="item.title">
-          <component :is="currentComponent" :searchName="searchName"></component>
+        <van-tab v-for="item in headerList" :key="item.componentName" :title="item.title">
+          <component :is="componentMap[item.componentName]" :searchName="searchName"></component>
         </van-tab>
       </van-tabs>
     </div>
@@ -41,14 +41,12 @@
 import { _t18 } from '@/utils/public'
 import { useMainStore } from '@/store/index'
 const mainStore = useMainStore()
-import { useTradeStore } from '@/store/trade'
-
-const tradeStore = useTradeStore()
 import { computed } from 'vue'
 import Optional from './components/quoteOptional.vue'
 import SecondContract from './components/quoteSecondContract.vue'
 import BBTrading from './components/quoteBBTrading.vue'
 import Ustandard from './components/quoteUstandard.vue'
+const componentMap = { Optional, SecondContract, BBTrading, Ustandard }
 // 搜索
 const searchName = ref('')
 const searchBtn = () => {}
@@ -57,21 +55,7 @@ const headerList = computed(() => {
   let tempList = mainStore.getTradeHeaderList
   return tempList
 })
-const currentIndex = ref(mainStore.tradeFlag + mainStore.isOption)
-// 切换组件
-const currentComponent = computed(() => {
-  let temp = ''
-  if (headerList.value[currentIndex.value].componentName == 'Optional') {
-    temp = Optional
-  } else if (headerList.value[currentIndex.value].componentName == 'SecondContract') {
-    temp = SecondContract
-  } else if (headerList.value[currentIndex.value].componentName == 'BBTrading') {
-    temp = BBTrading
-  } else if (headerList.value[currentIndex.value].componentName == 'Ustandard') {
-    temp = Ustandard
-  }
-  return temp
-})
+const currentIndex = ref(Math.max(0, Math.min(3, Number(mainStore.tradeFlag) + mainStore.isOption || 0)))
 watch(
   currentIndex,
   (n) => {

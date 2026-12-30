@@ -200,6 +200,9 @@ public class TAppUserController extends ApiBaseController {
                 log.debug("账号为空！ 用户注册方法  结束时间：{}，耗时：{} 秒", DateUtils.getTime(), (startTime - endTime) / 1000);
                 return AjaxResult.error(MessageUtils.message("login.user_error"));
             }
+            if (user.getLoginName().length() < 6 || user.getLoginName().length() > 30) {
+                return AjaxResult.error(MessageUtils.message("user.register.login_name.length"));
+            }
             if (StringUtils.isBlank(user.getLoginPassword())) {
                 long endTime = System.currentTimeMillis();
                 log.debug("密码为空！ 用户注册方法  结束时间：{}，耗时：{} 秒", DateUtils.getTime(), (startTime - endTime) / 1000);
@@ -262,7 +265,8 @@ public class TAppUserController extends ApiBaseController {
 
     @ApiOperation(value = "生成验证码")
     @GetMapping("/easyGenerateCode")
-    public void easyGenerateCode(HttpServletResponse response, HttpServletRequest request,String codeType) {
+    public void easyGenerateCode(HttpServletResponse response, HttpServletRequest request,
+                                 @RequestParam("codeType") String codeType) {
         //生成普通验证码
         SpecCaptcha specCaptcha = new SpecCaptcha();
         specCaptcha.setCharType(Captcha.TYPE_ONLY_NUMBER);
@@ -276,7 +280,10 @@ public class TAppUserController extends ApiBaseController {
         //存放到Redis中
         redisCache.setCacheObject(CachePrefix.CODE.getPrefix()+UserCodeTypeEnum.valueOf(codeType)+ content.toLowerCase(), content.toLowerCase(), 60, TimeUnit.SECONDS);
         try {
-            CaptchaUtil.out(specCaptcha, request, response);
+            CaptchaUtil.setHeader(response);
+            response.setContentType("image/png");
+            request.getSession().setAttribute("captcha", content.toLowerCase());
+            specCaptcha.out(response.getOutputStream());
         } catch (IOException e) {
             e.printStackTrace();
         }

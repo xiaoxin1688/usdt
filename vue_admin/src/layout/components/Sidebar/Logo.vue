@@ -67,7 +67,7 @@ export default {
       return this.$store.state.settings.sideTheme;
     },
     logo() {
-      return `/platform/dev/logo.png`;
+      return `${process.env.BASE_URL}platform/dev/logo.png`;
     },
   },
   data() {

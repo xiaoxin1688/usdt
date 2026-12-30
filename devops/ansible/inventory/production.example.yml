@@ -1,0 +1,11 @@
+all:
+  children:
+    app:
+      hosts:
+        production:
+          ansible_host: 192.0.2.10
+          ansible_user: deploy
+          ansible_ssh_private_key_file: /home/operator/.ssh/usdt_ansible_ed25519
+          ansible_ssh_common_args: >-
+            -o IdentitiesOnly=yes -o BatchMode=yes -o PasswordAuthentication=no
+            -o KbdInteractiveAuthentication=no -o PreferredAuthentications=publickey

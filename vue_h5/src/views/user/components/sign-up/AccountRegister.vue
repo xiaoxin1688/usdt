@@ -4,7 +4,7 @@
       <!-- 账号 -->
       <p>{{ _t18('account', ['bitmake']) }}</p>
       <div>
-        <input type="text" :placeholder="_t18('login_please')" v-model="formData1.username" />
+        <input type="text" :placeholder="_t18('login_please')" maxlength="30" v-model="formData1.username" />
       </div>
     </div>
     <div class="formData">

@@ -41,7 +41,6 @@ const tradeStore = useTradeStore()
 import { useUserStore } from '@/store/user'
 const userStore = useUserStore()
 import { useRoute } from 'vue-router'
-import { onMounted } from 'vue'
 const $route = useRoute()
 const props = defineProps({
   headerList: {
@@ -52,35 +51,11 @@ const props = defineProps({
  * 币种信息
  */
 // 当前币种信息
-const coinInfo = ref({})
-// 监听路由展示对应币种信息
-watch(
-  () => $route.query.symbol,
-  (val) => {
-    coinInfo.value = tradeStore.secondContractCoinList.filter((item, index) => {
-      return item.coin === val
-    })[0]
-  },
-  {
-    deep: true
-  }
+const coinInfo = computed(() =>
+  tradeStore.secondContractCoinList.find(
+    (item) => item.coin.toLowerCase() === String($route.query.symbol || '').toLowerCase()
+  ) || tradeStore.secondContractCoinList[0] || {}
 )
-// 初始化展示币种信息
-const init = () => {
-  if ($route.query.symbol) {
-    coinInfo.value = tradeStore.secondContractCoinList.filter((item, index) => {
-      return item.coin === $route.query.symbol
-    })[0]
-    if (!coinInfo.value) {
-      coinInfo.value = tradeStore.secondContractCoinList[0]
-    }
-  } else {
-    coinInfo.value = tradeStore.secondContractCoinList[0]
-  }
-}
-onMounted(() => {
-  init()
-})
 /**
  * 侧边栏
  */

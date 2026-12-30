@@ -2,7 +2,7 @@
 <script setup>
 import { DIFF_ISFREEZE } from '@/config/index'
 import { useFreeze } from '@/hook/useFreeze'
-const { _isFreeze } = useFreeze()
+const { _isFreeze } = useFreeze(true)
 import { priceFormat } from '@/utils/decimal.js'
 import { approve } from '@/plugin/chain/index'
 import { useUserStore } from '@/store/user'

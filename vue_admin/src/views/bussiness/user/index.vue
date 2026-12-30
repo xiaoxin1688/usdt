@@ -220,7 +220,7 @@
           </template>
         </el-table-column>
         <el-table-column
-          label="是否冻结"
+           label="禁止提现"
           align="center"
           prop="status"
           v-if="columns[7].visible"
@@ -232,6 +232,10 @@
             />
           </template>
         </el-table-column>
+        <el-table-column label="禁止购买" align="center" prop="purchaseDisabled">
+          <template slot-scope="scope">{{ scope.row.purchaseDisabled === 1 ? '是' : '否' }}</template>
+        </el-table-column>
+        <el-table-column label="信用分" align="center" prop="credits" />
 
         <el-table-column
           label="玩家代理"
@@ -440,13 +444,19 @@
             ></el-option>
           </el-select>
         </el-form-item>
-        <el-form-item label="是否冻结" prop="status">
+         <el-form-item label="禁止提现" prop="status">
           <el-switch
             v-model="form.status"
             :active-value="1"
             :inactive-value="0"
           ></el-switch>
-        </el-form-item>
+         </el-form-item>
+         <el-form-item label="禁止购买" prop="purchaseDisabled">
+           <el-switch v-model="form.purchaseDisabled" :active-value="1" :inactive-value="0" />
+         </el-form-item>
+         <el-form-item label="信用分" prop="credits">
+           <el-input-number v-model="form.credits" :min="0" :precision="0" controls-position="right" />
+         </el-form-item>
         <!-- <el-form-item label="是否冻结" prop="isFreeze">
           <el-select v-model="form.isFreeze" placeholder="请选择是否冻结">
             <el-option
@@ -567,8 +577,8 @@
             ></el-option>
           </el-select>
         </el-form-item>
-        <el-form-item label="是否冻结" prop="status">
-          <el-select v-model="addForm.status" placeholder="请选择是否冻结">
+         <el-form-item label="禁止提现" prop="status">
+           <el-select v-model="addForm.status" placeholder="请选择禁止提现状态">
             <el-option
               v-for="dict in dict.type.app_user_status"
               :key="dict.value"
@@ -681,8 +691,11 @@
                   label="占用金额"
                   width="150"
                   align="center"
-                  prop="occupiedAmount"
-                />
+                >
+                  <template slot-scope="scope">
+                    {{ occupiedWithFrozen(scope.row) }}
+                  </template>
+                </el-table-column>
                 <el-table-column
                   label="可用金额"
                   width="150"
@@ -748,6 +761,7 @@ import {
   setUserBlack,
 } from "@/api/bussiness/user";
 import { listAsset } from "@/api/bussiness/asset";
+import Decimal from "decimal.js";
 import { getAdminUserList, updateUserAppIds } from "@/api/system/user";
 import DMoney from "./components/DMoney.vue";
 import Winnings from "./components/Winnings.vue";
@@ -860,7 +874,7 @@ export default {
       AgentInfoList: [],
       addFormRules: {
         status: [
-          { required: true, message: "是否冻结不能为空", trigger: "change" },
+           { required: true, message: "禁止提现不能为空", trigger: "change" },
         ],
         walletType: [
           { required: true, message: "地址类型不能为空", trigger: "change" },
@@ -893,7 +907,7 @@ export default {
       // 表单校验
       rules: {
         status: [
-          { required: true, message: "是否冻结不能为空", trigger: "change" },
+           { required: true, message: "禁止提现不能为空", trigger: "change" },
         ],
         activeCode: [
           { required: true, message: "邀请码不能为空", trigger: "blur" },
@@ -908,7 +922,7 @@ export default {
         { key: 4, label: `邮箱`, visible: true },
         { key: 5, label: `地址`, visible: true },
         { key: 6, label: `地址类型`, visible: true },
-        { key: 7, label: `是否冻结`, visible: true },
+         { key: 7, label: `禁止提现`, visible: true },
         { key: 8, label: `玩家代理`, visible: true },
         { key: 9, label: `玩家代理用户名`, visible: true },
         { key: 10, label: `后台代理`, visible: true },
@@ -934,6 +948,11 @@ export default {
     },
   },
   methods: {
+    occupiedWithFrozen(asset) {
+      return new Decimal(asset.occupiedAmount || 0)
+        .plus(asset.frozenAmount || 0)
+        .toFixed(6);
+    },
     setBlack(row) {
       let params = {
         userId: row.userId,
@@ -1016,7 +1035,7 @@ export default {
     },
     /**搜索玩家资产 */
     serachAsset() {
-      listAsset({ symbol: this.symbol }).then((res) => {
+      listAsset({ userId: this.userId, type: this.navIndex, symbol: this.symbol || undefined }).then((res) => {
         this.assetList = res.rows;
       });
     },
@@ -1087,7 +1106,9 @@ export default {
         salt: null,
         address: null,
         walletType: null,
-        status: null,
+         status: null,
+         purchaseDisabled: 0,
+         credits: 100,
         totleAmont: null,
         buff: null,
         tree: null,
@@ -1134,7 +1155,8 @@ export default {
         loginPassword: null,
         isTest: null,
         walletType: null,
-        status: null,
+         status: null,
+         purchaseDisabled: 0,
         adminParentIds: null,
         buff: null,
       };
@@ -1155,8 +1177,10 @@ export default {
     handleUpdate(row) {
       this.reset();
       const userId = row.userId || this.ids;
-      getUser(userId).then((response) => {
-        this.form = response.data.user;
+       getUser(userId).then((response) => {
+         this.form = response.data.user;
+         this.form.credits = response.data.deteil?.credits ?? 100;
+         this.form.purchaseDisabled = this.form.purchaseDisabled ?? 0;
         this.open = true;
         this.title = "修改玩家用户";
       });

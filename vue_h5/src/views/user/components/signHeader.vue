@@ -2,7 +2,7 @@
   <div class="box">
     <div class="menu">
       <image-load
-        :filePath="currentLanguage.imgUrl"
+        :filePath="languageIcon(mainStore.language) || currentLanguage?.imgUrl || languageIcon('en')"
         class="lang img"
         @click="$router.push('/language-selection')"
       />
@@ -24,6 +24,7 @@
 <script setup>
 import { _t18 } from '@/utils/public'
 import { useMainStore } from '@/store/index'
+import { languageIcon } from '@/utils/languageIcon'
 import { computed } from 'vue'
 const mainStore = useMainStore()
 /**

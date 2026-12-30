@@ -21,7 +21,7 @@
           :checked-color="'#4069e7'"
           @click="setLanguage(item)"
         >
-          <image-load :filePath="item.imgUrl" alt="" width="20" class="nation" v-if="item.imgUrl" />
+           <image-load :filePath="languageIcon(item.dictValue) || item.imgUrl" alt="" width="20" class="nation" v-if="languageIcon(item.dictValue) || item.imgUrl" />
           <svg-load v-else :name="item.dictValue" class="nation"></svg-load>
           {{ item.remark }}
           <template #icon="props">
@@ -36,6 +36,7 @@
 import { storageDict } from '@/config/dict'
 import { useMainStore } from '@/store/index.js'
 import { computed } from 'vue'
+import { languageIcon } from '@/utils/languageIcon'
 const mainStore = useMainStore()
 const current = ref(localStorage.getItem(storageDict.LANGUAGE))
 /**

@@ -12,6 +12,7 @@ import com.ruoyi.common.enums.CachePrefix;
 import com.ruoyi.common.enums.RecordEnum;
 import com.ruoyi.common.enums.SettingEnum;
 import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.file.FileUploadUtils;
 import com.ruoyi.common.utils.file.FileUtils;
 import com.ruoyi.framework.config.ServerConfig;
@@ -89,6 +90,7 @@ public class CommonController
     @PostMapping("/upload")
     public AjaxResult uploadFile(MultipartFile file) throws Exception
     {
+        SecurityUtils.getLoginUser();
         try {
             String filePath = RuoYiConfig.getUploadPath();
             String fileName = FileUploadUtils.upload(filePath, file);
@@ -110,6 +112,7 @@ public class CommonController
     @PostMapping("/uploads")
     public AjaxResult uploadFiles(List<MultipartFile> files) throws Exception
     {
+        SecurityUtils.getLoginUser();
         try
         {
             // 上传文件路径
@@ -172,6 +175,7 @@ public class CommonController
 
     @PostMapping("/upload/OSS")
     public AjaxResult uploadFileOSS(MultipartFile file, String remark) {
+        SecurityUtils.getLoginUser();
         try {
             String filePath = RuoYiConfig.getUploadPath();
             String fileName = FileUploadUtils.upload(filePath, file);

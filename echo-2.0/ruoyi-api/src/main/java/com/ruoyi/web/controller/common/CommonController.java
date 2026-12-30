@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONUtil;
 import com.alibaba.fastjson.JSONObject;
@@ -82,6 +83,7 @@ public class CommonController
      */
     @PostMapping("/upload/OSS")
     public AjaxResult uploadFileOSS(MultipartFile file, String remark) {
+        StpUtil.checkLogin();
         try {
             String filename = file.getResource().getFilename();
             //这里文件名用了uuid 防止重复，可以根据自己的需要来写
@@ -114,8 +116,9 @@ public class CommonController
             }
             BigDecimal openPrice = KLoader.OPEN_PRICE.get(s.getCoin());
             s.setOpen(Objects.isNull(openPrice)?BigDecimal.ZERO:openPrice.add(bigDecimal));
-            if(s.getMarket().equals("metal")){
+            if(s.getMarket().equals("metal") || s.getMarket().equals("mt5")){
                 BigDecimal currentlyPrice = redisCache.getCacheObject(CachePrefix.CURRENCY_PRICE.getPrefix() + s.getCoin());
+                if (currentlyPrice == null) currentlyPrice = redisCache.getCacheObject(CachePrefix.CURRENCY_PRICE.getPrefix() + s.getCoin().toLowerCase());
                 s.setAmount(Objects.isNull(currentlyPrice)?BigDecimal.ZERO:currentlyPrice);
             }else{
                 BigDecimal currentlyPrice = redisCache.getCacheObject(CachePrefix.CURRENCY_PRICE.getPrefix() + s.getCoin().toLowerCase());

@@ -15,6 +15,7 @@ import com.ruoyi.socket.manager.WebSocketUserManager;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
@@ -27,6 +28,8 @@ import java.util.*;
 @Slf4j
 @Component
 public class MarketThreadMetal {
+    @Value("${MARKET_TRADESWITCHER_TOKEN:}")
+    private String marketToken;
 
 
     @Resource
@@ -37,10 +40,13 @@ public class MarketThreadMetal {
     private ITCurrencySymbolService tCurrencySymbolService;
     @Resource
     private WebSocketUserManager webSocketUserManager;
+    @Resource
+    private MarketSymbolAllowlist marketSymbolAllowlist;
 
     @Async
     @Scheduled(cron = "*/15 * * * * ?")
     public void marketThreadRun() throws URISyntaxException {
+        if (StringUtils.isEmpty(marketToken)) return;
         LocalDate today = LocalDate.now();
         DayOfWeek dayOfWeek = today.getDayOfWeek();
 
@@ -71,10 +77,11 @@ public class MarketThreadMetal {
         }
         //兑换
         for (String string : strings) {
+            if (!marketSymbolAllowlist.allows(string)) continue;
             Thread thread = new Thread(new Runnable() {
                 @Override
                 public void run() {
-                    String token = "70d68bdc898780281bdd557160f0509a-c-app";//alltick token
+                    String token = marketToken;
                     String code = string;
                     try {
                         HashMap<String, List<String>> data = getTickData(token, code);

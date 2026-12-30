@@ -9,6 +9,7 @@ import com.alibaba.fastjson.JSONObject;
 import com.ruoyi.bussiness.domain.TAppAddressInfo;
 import com.ruoyi.bussiness.domain.TAppAsset;
 import com.ruoyi.bussiness.service.ITAppAssetService;
+import com.ruoyi.bussiness.domain.vo.AssetFreezeVO;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.core.domain.model.LoginUser;
 import com.ruoyi.common.utils.SecurityUtils;
@@ -106,6 +107,23 @@ public class TAppAssetController extends BaseController
     public AjaxResult edit(@RequestBody TAppAsset tAppAsset)
     {
         return toAjax(tAppAssetService.updateTAppAsset(tAppAsset));
+    }
+
+    /**
+     * 调整玩家资产冻结金额。
+     */
+    @PreAuthorize("@ss.hasPermi('bussiness:asset:freeze')")
+    @Log(title = "冻结玩家资产", businessType = BusinessType.UPDATE)
+    @PutMapping("/freeze")
+    public AjaxResult freeze(@RequestBody AssetFreezeVO freezeVO)
+    {
+        LoginUser loginUser = SecurityUtils.getLoginUser();
+        try {
+            return success(tAppAssetService.adjustFrozenAmount(freezeVO,
+                    loginUser.getUserId(), loginUser.getUser().isAdmin()));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return error(e.getMessage());
+        }
     }
 
     /**

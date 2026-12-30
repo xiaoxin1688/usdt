@@ -26,7 +26,7 @@
     <div class="item">
       <div>{{ _t18(`Estimated income`) }}</div>
       <div class="itemRight fw-num">
-        {{ priceFormat((itemObj.amount * itemObj.days * 0.05) / 100, 6) }}
+        {{ priceFormat(_div(_mul(_mul(itemObj.amount || 0, itemObj.days || 0), itemObj.avgRate || 0), 100), 6) }}
         {{ itemObj.coin ? itemObj.coin.toUpperCase() : '' }}
       </div>
     </div>
@@ -48,7 +48,7 @@
 </template>
 <script setup>
 import { timeOfreceipt, investmentStatus } from '@/utils/filters'
-import { priceFormat } from '@/utils/decimal'
+import { priceFormat, _div, _mul } from '@/utils/decimal'
 import { _t18 } from '@/utils/public'
 const props = defineProps({
   itemObj: {

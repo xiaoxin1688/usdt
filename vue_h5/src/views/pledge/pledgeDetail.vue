@@ -1,7 +1,7 @@
 <script setup>
 import { DIFF_ISFREEZE } from '@/config/index'
 import { useFreeze } from '@/hook/useFreeze'
-const { _isFreeze } = useFreeze()
+const { _isFreeze } = useFreeze(true)
 import { _t18 } from '@/utils/public'
 import { pledgeSubmit } from '@/api/pledge/index'
 import { priceFormat } from '@/utils/decimal.js'
@@ -39,6 +39,7 @@ const submitForm = () => {
     return
   }
   pledgeSubmit(params).then((res) => {
+    if (res.purchaseBlocked) return
     if (res.code == '200') {
       // showToast(res.msg)购买成功
       _toast('Purchase_successful')

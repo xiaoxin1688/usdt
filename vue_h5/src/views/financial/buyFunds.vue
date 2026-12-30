@@ -36,7 +36,7 @@
 <script setup>
 import { DIFF_ISFREEZE } from '@/config/index'
 import { useFreeze } from '@/hook/useFreeze'
-const { _isFreeze } = useFreeze()
+const { _isFreeze } = useFreeze(true)
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { showToast } from 'vant'
@@ -90,6 +90,7 @@ const payNow = () => {
 /**立即购买 */
 const submit = async () => {
   const res = await financialSubmit(Route.params.id, limit.value, dayNum.value)
+  if (res.purchaseBlocked) return
   if (res.code === 200) {
     isSuccess.value = true
     backwardNum.value = -2

@@ -141,6 +141,9 @@ public class TContractOrderServiceImpl extends ServiceImpl<TContractOrderMapper,
      */
     @Override
     public String buyContractOrder(String symbol, BigDecimal leverage, BigDecimal delegatePrice, BigDecimal delegateTotal, Long userId, Integer type, Integer delegateType) {
+        if (leverage == null || leverage.compareTo(BigDecimal.ZERO) <= 0) {
+            return MessageUtils.message("contract.accont.error");
+        }
         if(delegateType==1){
             log.info("前端传入实时价格"+delegatePrice);
             delegatePrice = redisCache.getCacheObject(CachePrefix.CURRENCY_PRICE.getPrefix() + symbol);
@@ -199,7 +202,11 @@ public class TContractOrderServiceImpl extends ServiceImpl<TContractOrderMapper,
      */
     @Override
     public String verifySubmit(String symbol, BigDecimal leverage, BigDecimal delegatePrice, BigDecimal delegateTotal, Long userId) {
-
+        if (leverage == null || leverage.compareTo(BigDecimal.ZERO) <= 0 || delegatePrice == null
+                || delegatePrice.compareTo(BigDecimal.ZERO) <= 0 || delegateTotal == null
+                || delegateTotal.compareTo(BigDecimal.ZERO) <= 0) {
+            return MessageUtils.message("order.amount_error");
+        }
         TContractCoin tContractCoin = contractCoinService.selectContractCoinBySymbol(symbol);
         BigDecimal shareNumber = tContractCoin.getShareNumber();
         BigDecimal minShare = tContractCoin.getMinShare();

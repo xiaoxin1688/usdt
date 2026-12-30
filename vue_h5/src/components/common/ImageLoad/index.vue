@@ -23,6 +23,12 @@ const isCustomized = computed(() => props.platform.includes(__config._APP_ENV))
  */
 const path = computed(() => {
   let tempPath = ''
+  if (props.filePath.startsWith('data:') || props.filePath.startsWith('blob:')) {
+    return props.filePath
+  }
+  if (props.filePath.startsWith('/')) {
+    return `${props.filePath}${props.filePath.includes('?') ? '&' : '?'}${_APP_VERSION}`
+  }
   // 判断是否为公共资源
   let tempTheme = ''
   if (!props.filePath.includes('/')) {

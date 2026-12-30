@@ -23,6 +23,8 @@ const generateHtml = (html, envObj) => {
   let platform = "dev"
   // 获取 当前版本
   let version = `2.0.${+new Date()}`
+  const shareOrigin = (process.env.VITE_APP_SHARE_ORIGIN || envObj['VITE_APP_SHARE_ORIGIN'] || '').replace(/\/$/, '')
+  const shareImage = `${shareOrigin}/platform/${platform}/logo.png?${version}`
 
   // 替换占位符为实际数据
   return html
@@ -33,14 +35,18 @@ const generateHtml = (html, envObj) => {
       <meta name="keywords" content="${keywords}" /> 
       <meta name="description" content="${description}" />
       <title>${title}</title>
-      <meta content="/platform/${platform}/logo.png?${version}" itemprop="image">
+       <meta content="${shareImage}" itemprop="image">
       `
     )
     .replace(
       '</head>',
       `
 
-      <meta property="og:image" content="/platform/${platform}/logo_144.png?${version}">
+       <meta property="og:image" content="${shareImage}">
+       <meta property="og:image:secure_url" content="${shareImage}">
+       <meta property="og:image:type" content="image/png">
+       <meta property="og:image:width" content="512">
+       <meta property="og:image:height" content="512">
       <meta property="og:title" content="${title}">
       <meta property="og:description" content="${description}">
 

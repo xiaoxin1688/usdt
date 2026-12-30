@@ -4,10 +4,10 @@
     <!-- 看跌 看跌 -->
     <div class="upsAndDowns">
       <div class="ups item" @click="showBtn(1)">
-        {{ _t18(`exchange_bullish`, ['bitmake', 'bityc', 'aams', 'math']) }}
+        {{ locale === 'en' ? _t18('second_contract_bullish') : _t18('exchange_bullish', ['bitmake', 'bityc', 'aams', 'math']) }}
       </div>
       <div class="downs item" @click="showBtn(0)">
-        {{ _t18(`exchange_bearish`, ['bitmake', 'bityc', 'aams', 'math']) }}
+        {{ locale === 'en' ? _t18('second_contract_bearish') : _t18('exchange_bearish', ['bitmake', 'bityc', 'aams', 'math']) }}
       </div>
     </div>
   </div>
@@ -240,7 +240,7 @@
   </OverlayPulic>
 </template>
 <script setup>
-import { ref, watchEffect, computed } from 'vue'
+import { ref, computed, onUnmounted } from 'vue'
 import { matchText } from '@/utils/filters'
 import PublicPopup from '@/components/Popup/public.vue'
 import OverlayPulic from '@/components/Popup/overlayPulic.vue'
@@ -259,6 +259,8 @@ import {
 } from '@/utils/filters'
 import { _toFixed, _mul } from '@/utils/decimal'
 import { _t18 } from '@/utils/public'
+import { useI18n } from 'vue-i18n'
+const { locale } = useI18n()
 const tradeStore = useTradeStore()
 const props = defineProps({
   coinInfo: {
@@ -293,14 +295,6 @@ const cycleList = ref([]) // 周期列表
 const all = ref(_t18(`all`, ['ebc']))
 const quantityList = ref([
   {
-    name: '10',
-    show: true
-  },
-  {
-    name: '20',
-    show: true
-  },
-  {
     name: '50',
     show: true
   },
@@ -317,12 +311,20 @@ const quantityList = ref([
     show: true
   },
   {
-    name: '2000',
+    name: '5000',
     show: true
   },
-  // 全部
   {
-    name: all.value
+    name: '10000',
+    show: true
+  },
+  {
+    name: '50000',
+    show: true
+  },
+  {
+    name: '100000',
+    show: true
   }
 ])
 onMounted(() => {
@@ -573,39 +575,40 @@ import { secondContractOrderselectOrderList } from '@/api/trade/index'
 const isCloseCountdown = ref(false) // 根据关闭按钮展示是否开始倒计时
 // 订单数据
 const orderObj = ref(null)
-watchEffect(() => {
-  if (isCloseCountdown.value) {
-    if (countDown.value > 0) {
-      setTimeout(() => {
-        countDown.value--
-      }, 1000)
-    } else {
+let countdownTimer
+let nextSettlementCheck = 0
+let checkingSettlement = false
+const checkSettlement = async () => {
+  if (checkingSettlement || !orderId.value) return
+  checkingSettlement = true
+  try {
+    const res = await secondContractOrderselectOrderList({ status: 1, id: orderId.value })
+    if (res.code === 200 && res.data?.length) {
+      orderObj.value = res.data[0]
       showCountdown.value = false
-      userStore.getUserInfo()
-    }
-    if (countDown.value === 1) {
-      // 调用订单接口用于展示倒计时完成
-      let data = {
-        status: 1,
-        id: orderId.value
-      }
-      try {
-        setTimeout(()=>{
-          secondContractOrderselectOrderList(data).then((res) => {
-          if (res.code === 200) {
-            orderObj.value = res.data[0]
-          } else {
-            showToast(res.msg)
-          }
-        })
-        },500)
-      } catch (error) {}
-    }
-    if (overFlag.value && countDown.value <= 0) {
+      isCloseCountdown.value = false
       showOver.value = true
+      clearInterval(countdownTimer)
+      userStore.getUserInfo()
+      emit('eventBusBrother')
+    }
+  } finally {
+    checkingSettlement = false
+  }
+}
+const startCountdown = (closeTime) => {
+  clearInterval(countdownTimer)
+  const tick = () => {
+    countDown.value = Math.max(0, Math.ceil((closeTime - Date.now()) / 1000))
+    if (countDown.value === 0 && Date.now() >= nextSettlementCheck) {
+      nextSettlementCheck = Date.now() + 3000
+      checkSettlement().catch(() => {})
     }
   }
-})
+  tick()
+  countdownTimer = setInterval(tick, 1000)
+}
+onUnmounted(() => clearInterval(countdownTimer))
 // 确定
 const buyPrice = ref(0)
 // 订单id用于查询倒计时订单
@@ -635,13 +638,16 @@ const determine = async () => {
   }
   try {
     const res = await createSecondContractOrder(data)
+    if (res.purchaseBlocked) return
     if (res.code === 200) {
       orderId.value = res.data.id
+      orderObj.value = null
+      showOver.value = false
       handelClose()
       setTimeout(() => {
         showCountdown.value = true
         buyPrice.value = res.data.openPrice
-        countDown.value = Number(cycleObj.value.period)
+        startCountdown(res.data.closeTime)
         overFlag.value = true
         isCloseCountdown.value = true
       }, 1000)
@@ -654,6 +660,7 @@ const determine = async () => {
 const turnOffCountdown = () => {
   showCountdown.value = false
   isCloseCountdown.value = false
+  clearInterval(countdownTimer)
   emit('eventBusBrother')
 }
 /** 倒计时完成 */

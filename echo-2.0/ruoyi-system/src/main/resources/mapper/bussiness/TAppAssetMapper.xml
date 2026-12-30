@@ -10,6 +10,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="symbol"    column="symbol"    />
         <result property="amout"    column="amout"    />
         <result property="occupiedAmount"    column="occupied_amount"    />
+        <result property="frozenAmount"    column="frozen_amount"    />
         <result property="availableAmount"    column="available_amount"    />
         <result property="type"    column="type"    />
         <result property="createBy"    column="create_by"    />
@@ -21,12 +22,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <sql id="selectTAppAssetVo">
-        select user_id, adress, symbol, amout, occupied_amount, available_amount, type, create_by, create_time, update_by, update_time, remark, search_value from t_app_asset
+        select user_id, adress, symbol, amout, occupied_amount, COALESCE(frozen_amount, 0) AS frozen_amount, available_amount, type, create_by, create_time, update_by, update_time, remark, search_value from t_app_asset
     </sql>
 
     <select id="selectTAppAssetList" parameterType="TAppAsset" resultMap="TAppAssetResult">
         select t.user_id, t.adress, t.symbol, t.amout,
-        t.occupied_amount, t.available_amount, t.type, t.create_by, t.create_time, t.update_by, t.update_time,
+        t.occupied_amount, COALESCE(t.frozen_amount, 0) AS frozen_amount, t.available_amount, t.type, t.create_by, t.create_time, t.update_by, t.update_time,
         t.remark, t.search_value
         from t_app_asset t
         left join  t_app_user u on t.user_id=u.user_id
@@ -127,6 +128,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="searchValue != null">search_value = #{searchValue},</if>
         </trim>
         where user_id = #{userId}  and symbol =#{symbol}  and type=#{type}
+    </update>
+    <update id="updateFrozenAsset" parameterType="TAppAsset">
+        update t_app_asset
+        set available_amount = #{availableAmount},
+            frozen_amount = #{frozenAmount},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        where user_id = #{userId} and symbol = #{symbol} and type = #{type}
     </update>
     <update id="updateByUserId" parameterType="com.ruoyi.bussiness.domain.TAppAsset">
         update t_app_asset

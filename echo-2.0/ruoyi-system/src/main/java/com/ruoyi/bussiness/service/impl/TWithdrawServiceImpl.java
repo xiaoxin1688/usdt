@@ -156,6 +156,9 @@ public class TWithdrawServiceImpl extends ServiceImpl<TWithdrawMapper, TWithdraw
         log.info("提现userId"+userId);
         log.info("id============="+userId);
         TAppUser user = tAppUserMapper.selectTAppUserByUserId(userId);
+        if (user == null || Integer.valueOf(1).equals(user.getStatus())) {
+            return "账户禁止提现，请联系客服。";
+        }
         TAppUserDetail tAppUserDetail = tAppUserDetailMapper.selectOne(new LambdaQueryWrapper<TAppUserDetail>().eq(TAppUserDetail::getUserId, userId));
         //资产
         Map<String, TAppAsset> assetMap = tAppAssetService.getAssetByUserIdList(userId);

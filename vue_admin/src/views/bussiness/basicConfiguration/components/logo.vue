@@ -7,6 +7,15 @@
       :rules="rules"
       class="box"
     >
+      <el-form-item label="浏览器标题" prop="siteTitle" class="title-field">
+        <el-input
+          v-model.trim="form.siteTitle"
+          maxlength="80"
+          show-word-limit
+          placeholder="请输入浏览器标题"
+          style="width: 300px"
+        />
+      </el-form-item>
       <el-form-item label="logo" prop="logo">
         <ImageUpload :limit="1" v-model="form.logo"></ImageUpload>
       </el-form-item>
@@ -49,6 +58,7 @@ export default {
       form: {}, //表单参数
       // 表单校验
       rules: {
+        siteTitle: [{ required: true, message: "浏览器标题不能为空", trigger: "blur" }],
         logo: [{ required: true, message: "不能为空", trigger: "blur" }],
         logoA: [{ required: true, message: "不能为空", trigger: "blur" }],
         logoB: [{ required: true, message: "不能为空", trigger: "blur" }],
@@ -82,7 +92,7 @@ export default {
             this.loading = false;
           }, 300);
           const result = res.data;
-          this.form = result;
+          this.form = { ...result, siteTitle: result.siteTitle || 'Matrixport' };
         }
       } catch (e) {
         console.log("请求失败");
@@ -98,7 +108,7 @@ export default {
           saveSettingConfig("LOGO_SETTING", JSON.stringify(this.form)).then(
             (res) => {
               if (res.code == "200") {
-                this.$modal.msgSuccess("上传成功");
+                this.$modal.msgSuccess("保存成功");
                 this.reset();
                 this.open = false;
                 this.getList();
@@ -148,5 +158,9 @@ export default {
 .box {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
+}
+.title-field {
+  flex-basis: 100%;
 }
 </style>

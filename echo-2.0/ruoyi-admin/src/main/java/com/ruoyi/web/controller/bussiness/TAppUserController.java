@@ -146,6 +146,7 @@ public class TAppUserController extends BaseController {
         TAppUser user = tAppUserService.selectTAppUserByUserId(userId);
 //        changeUserAppParentIds(user);
         TAppUserDetail one = userDetailService.getOne(new LambdaQueryWrapper<TAppUserDetail>().eq(TAppUserDetail::getUserId, userId));
+        if (one != null) user.setCredits(one.getCredits());
         TAppAsset asset = new TAppAsset();
         asset.setUserId(userId);
         List<TAppAsset> tAppAssets = appAssetService.selectTAppAssetList(asset);

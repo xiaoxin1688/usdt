@@ -107,7 +107,7 @@ export default {
         .then(() => {
           this.$store.dispatch("LogOut").then(() => {
             _closeNoticeWebSocket()
-            location.href = "/";
+            location.href = `${process.env.BASE_URL || "/admin/"}login`;
           });
         })
         .catch(() => {});
