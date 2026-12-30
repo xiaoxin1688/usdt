@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" role="img" aria-label="Portugal">
+  <path fill="#046a38" d="M0 0h240v400H0z"/>
+  <path fill="#da291c" d="M240 0h360v400H240z"/>
+  <circle cx="240" cy="200" r="72" fill="#f7d117" stroke="#b22234" stroke-width="12"/>
+</svg>

@@ -1,8 +1,14 @@
-const icons = import.meta.glob('../../../icon图标/语言图标/*.png', {
-  eager: true,
-  query: '?url',
-  import: 'default'
-})
+const languageCodes = {
+  en: 'en',
+  ja: 'ja',
+  ko: 'ko',
+  vi: 'vi',
+  th: 'th',
+  tw: 'tw',
+  zh: 'zh',
+  es: 'es',
+  pt: 'pt'
+}
 
 export const languageIcon = (language) =>
-  icons[`../../../icon图标/语言图标/${language}.png`] || ''
+  languageCodes[language] ? `/resource/language-icons/${languageCodes[language]}.svg` : ''
